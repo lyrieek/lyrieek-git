@@ -1,0 +1,6 @@
+.git
+.vscode
+node_modules
+server/node_modules
+customSetting/index.json
+*.map

@@ -1,0 +1,31 @@
+{
+	"name": "@lyrieek/lyrieek-git",
+	"version": "0.1.2",
+	"description": "Git's Web visualization interface",
+	"author": {
+		"name": "lyrieek",
+		"email": "lyrieek@qq.com",
+		"url": "https://www.lyrieek.com"
+	},
+	"keywords": [
+		"git",
+		"gui",
+		"web-gui",
+		"visualization"
+	],
+	"license": "AGPL-3.0 License",
+	"bin": "dist/index.js",
+	"scripts": {},
+	"dependencies": {},
+	"devDependencies": {},
+	"browserslist": [
+		"> 1%",
+		"last 2 versions",
+		"not dead"
+	],
+	"publishConfig": {
+		"cache": "cache/.npm",
+		"registry": "https://npm.pkg.github.com/",
+		"access": "public"
+	}
+}
