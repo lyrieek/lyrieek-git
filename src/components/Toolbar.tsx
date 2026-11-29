@@ -1,15 +1,18 @@
 import AssumeUnchanged from './AssumeUnchanged'
-import type { Project, RepoStatus } from '../types'
+import BranchChipPopover from './BranchChipPopover'
+import type { BranchInfo, Project, RepoStatus } from '../types'
 
 interface ToolbarProps {
   projects: Project[]
   project: string
   status: RepoStatus | null
+  branches: BranchInfo | null
   hidden: string[]
   busy: boolean
   theme: 'light' | 'dark'
   onProject: (name: string) => void
   onOpenProjectPicker: () => void
+  onSwitchBranch: (name: string) => void
   onRefresh: () => void
   onFetch: () => void
   onPull: () => void
@@ -45,11 +48,13 @@ export default function Toolbar({
   projects,
   project,
   status,
+  branches,
   hidden,
   busy,
   theme,
   onProject,
   onOpenProjectPicker,
+  onSwitchBranch,
   onRefresh,
   onFetch,
   onPull,
@@ -73,7 +78,7 @@ export default function Toolbar({
       <button type="button" onClick={onOpenProjectPicker} disabled={busy} title="选择目录扫描导入或管理项目">
         选择项目…
       </button>
-      <span className="chip">{status?.branch ?? '—'}</span>
+      <BranchChipPopover status={status} branches={branches} busy={busy} onSwitchBranch={onSwitchBranch} />
       {status ? (
         <span className="chip muted">
           ↑{status.ahead} ↓{status.behind}

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg-grad" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#FFA06B" />
+      <stop offset="50%" stop-color="#F56E3D" />
+      <stop offset="100%" stop-color="#D64322" />
+    </linearGradient>
+
+    <linearGradient id="top-face" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFE6D6" />
+    </linearGradient>
+
+    <linearGradient id="side-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FCD2BA" />
+      <stop offset="100%" stop-color="#EE966E" />
+    </linearGradient>
+
+    <linearGradient id="side-dark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5A284" />
+      <stop offset="100%" stop-color="#C25D3B" />
+    </linearGradient>
+  </defs>
+
+  <rect x="12" y="12" width="232" height="232" rx="56" fill="url(#bg-grad)" />
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="3" />
+
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left < -->
+    <polygon points="40,98 76,118 76,136 40,116" fill="url(#side-dark)" />
+    <polygon points="68,128 102,147 102,165 68,146" fill="url(#side-dark)" />
+    <polygon points="40,98 58,88 94,108 102,147 68,128 76,120" fill="url(#top-face)" />
+
+    <!-- Center | -->
+    <polygon points="108,64 128,75 128,200 108,189" fill="url(#side-dark)" />
+    <polygon points="128,75 148,64 148,189 128,200" fill="url(#side-light)" />
+    <polygon points="128,52 148,64 128,75 108,64" fill="url(#top-face)" />
+
+    <!-- Right > -->
+    <polygon points="154,147 166,174 166,192 154,165" fill="url(#side-dark)" />
+    <polygon points="166,174 216,146 216,164 166,192" fill="url(#side-light)" />
+    <polygon points="154,147 164,122 178,129 198,118 216,146 166,174" fill="url(#top-face)" />
+  </g>
+</svg>

@@ -135,7 +135,7 @@ export function undoStage(project: string): Promise<unknown> {
   return request<unknown>('/stage/undo', { method: 'POST', body: JSON.stringify({ project }) })
 }
 
-export type BranchAction = 'switch' | 'create' | 'rename' | 'delete'
+export type BranchAction = 'switch' | 'create' | 'rename' | 'delete' | 'detach'
 
 export function branchAction(project: string, action: BranchAction, payload: Record<string, string | boolean>): Promise<unknown> {
   return request<unknown>('/branch', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })

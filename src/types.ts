@@ -55,6 +55,7 @@ export interface ScanProjectsResult {
 export interface BranchInfo {
   current: string | null
   all: string[]
+  remotes?: string[]
 }
 
 export interface CommitEntry {

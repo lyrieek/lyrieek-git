@@ -8,16 +8,26 @@ import { resolveProject } from '../lib/settings.js'
 export function registerBranchRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/branch', async (request) => {
     const base = resolveProject(request.query.project).projectPath
-    const result = await runGit(['branch', '--format=%(HEAD)%00%(refname:short)'], { cwd: base })
+    const [localRes, remoteRes] = await Promise.all([
+      runGit(['branch', '--format=%(HEAD)%00%(refname:short)'], { cwd: base }),
+      runGit(['branch', '-r', '--format=%(refname:short)'], { cwd: base, allowFailure: true }),
+    ])
     const all: string[] = []
     let current: string | null = null
-    for (const line of result.stdout.split('\n')) {
+    for (const line of localRes.stdout.split('\n')) {
       if (line === '') continue
       const [head, name] = line.split('\0')
       if (head === '*') current = name
       if (name) all.push(name)
     }
-    return ok({ current, all })
+    const remotes =
+      remoteRes.exitCode === 0
+        ? remoteRes.stdout
+            .split('\n')
+            .map((line) => line.trim())
+            .filter((name) => name !== '' && !name.endsWith('/HEAD'))
+        : []
+    return ok({ current, all, remotes })
   })
 
   server.post<{ Body: { project?: string; action: string; name?: string; from?: string; to?: string; force?: boolean } }>(
@@ -28,7 +38,7 @@ export function registerBranchRoutes(server: FastifyInstance) {
           type: 'object',
           properties: {
             project: { type: 'string' },
-            action: { type: 'string', enum: ['switch', 'create', 'rename', 'delete'] },
+            action: { type: 'string', enum: ['switch', 'create', 'rename', 'delete', 'detach'] },
             name: { type: 'string' },
             from: { type: 'string' },
             to: { type: 'string' },
@@ -47,6 +57,11 @@ export function registerBranchRoutes(server: FastifyInstance) {
         case 'switch': {
           const target = assertBranch(name, 'name')
           await runGit(['switch', target], { cwd: base })
+          break
+        }
+        case 'detach': {
+          const target = assertRef(name, 'name')
+          await runGit(['switch', '--detach', target], { cwd: base })
           break
         }
         case 'create': {

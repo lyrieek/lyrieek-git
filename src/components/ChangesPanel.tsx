@@ -5,9 +5,11 @@ import type { FileChange, RepoStatus } from '../types'
 interface ChangesPanelProps {
   status: RepoStatus | null
   selectedPath: string
+  searchQuery?: string
   busy: boolean
   onSelect: (change: FileChange) => void
   onToggle: (change: FileChange) => void
+  onStageAll: (paths: string[]) => void
   onUndo: () => void
   onHide: (path: string) => void
 }
@@ -70,7 +72,17 @@ function Row({
   )
 }
 
-export default function ChangesPanel({ status, selectedPath, busy, onSelect, onToggle, onUndo, onHide }: ChangesPanelProps) {
+export default function ChangesPanel({
+  status,
+  selectedPath,
+  searchQuery = '',
+  busy,
+  onSelect,
+  onToggle,
+  onStageAll,
+  onUndo,
+  onHide,
+}: ChangesPanelProps) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -97,8 +109,14 @@ export default function ChangesPanel({ status, selectedPath, busy, onSelect, onT
     setMenu({ x: event.clientX, y: event.clientY, change })
   }
 
-  const staged = status?.changes.filter((change) => change.staged) ?? []
-  const unstaged = status?.changes.filter((change) => !change.staged) ?? []
+  const query = searchQuery.trim().toLowerCase()
+  const filtered =
+    status?.changes.filter((change) => {
+      if (!query) return true
+      return change.path.toLowerCase().includes(query) || (change.origPath?.toLowerCase().includes(query) ?? false)
+    }) ?? []
+  const staged = filtered.filter((change) => change.staged)
+  const unstaged = filtered.filter((change) => !change.staged)
 
   return (
     <div className="panel">
@@ -117,6 +135,9 @@ export default function ChangesPanel({ status, selectedPath, busy, onSelect, onT
               onContextMenu={(event) => openMenu(event, change)}
             />
           ))}
+          <button type="button" className="ghost" onClick={() => onStageAll(unstaged.map((change) => change.path))} disabled={busy}>
+            暂存所有
+          </button>
         </>
       ) : null}
 
@@ -142,6 +163,7 @@ export default function ChangesPanel({ status, selectedPath, busy, onSelect, onT
       ) : null}
 
       {status && status.changes.length === 0 ? <p className="empty">工作区干净</p> : null}
+      {status && status.changes.length > 0 && filtered.length === 0 ? <p className="empty">无匹配改动</p> : null}
 
       {menu ? (
         <div ref={menuRef} className="context-menu" style={{ left: menu.x, top: menu.y }} role="menu">

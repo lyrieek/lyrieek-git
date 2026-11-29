@@ -35,8 +35,10 @@ export function useRepoData(project: string) {
       setHidden(nextHidden)
       setCommands(nextCommands)
       setStashes(nextStashes)
+      return nextStatus
     } catch (err) {
       setError(messageOf(err))
+      return null
     } finally {
       setBusy(false)
     }

@@ -1,11 +1,13 @@
+import { useEffect, useRef, useState } from 'react'
 import BranchPanel from './BranchPanel'
 import ChangesPanel from './ChangesPanel'
-import CommandLogPanel from './CommandLogPanel'
+import CommandLogPanel, { type CommandTimeFilter } from './CommandLogPanel'
 import CommitBox from './CommitBox'
-import LogPanel from './LogPanel'
+import LogPanel, { type HistoryFilter } from './LogPanel'
 import ResetBox from './ResetBox'
+import SidebarFilterPopover from './SidebarFilterPopover'
 import StashPanel from './StashPanel'
-import type { BranchInfo, CommandLogEntry, CommitEntry, FileChange, RepoStatus, StashEntry, Tab } from '../types'
+import type { BranchInfo, CommandLogEntry, CommitEntry, FileChange, ProjectMeta, RepoStatus, StashEntry, Tab } from '../types'
 
 interface SidebarProps {
   tab: Tab
@@ -14,6 +16,7 @@ interface SidebarProps {
   log: CommitEntry[]
   commands: CommandLogEntry[]
   stashes: StashEntry[]
+  meta: ProjectMeta | null
   selectedPath: string
   selectedCommitHash: string
   busy: boolean
@@ -24,7 +27,9 @@ interface SidebarProps {
   onTab: (tab: Tab) => void
   onSelect: (change: FileChange) => void
   onSelectCommit: (entry: CommitEntry) => void
+  onSwitchToCommit: (entry: CommitEntry) => void
   onToggle: (change: FileChange) => void
+  onStageAll: (paths: string[]) => void
   onUndo: () => void
   onHide: (path: string) => void
   onSwitch: (name: string) => void
@@ -42,8 +47,43 @@ interface SidebarProps {
   onReset: (mode: 'soft' | 'mixed' | 'hard', ref: string, force: boolean) => void
 }
 
+const SEARCH_PLACEHOLDERS: Record<Tab, string> = {
+  changes: '搜索改动文件…',
+  branches: '搜索分支…',
+  log: '搜索提交 (Hash / 信息 / 作者)…',
+  commands: '搜索命令记录…',
+}
+
 export default function Sidebar(props: SidebarProps) {
-  const { tab, status, branches, log, commands, stashes, selectedPath, selectedCommitHash, busy, message, signOff, gpg, force } = props
+  const { tab, status, branches, log, commands, stashes, meta, selectedPath, selectedCommitHash, busy, message, signOff, gpg, force } = props
+  const [searchQuery, setSearchQuery] = useState('')
+  const [filterAnchor, setFilterAnchor] = useState<{ top: number; left: number } | null>(null)
+  const [commandTimeFilter, setCommandTimeFilter] = useState<CommandTimeFilter | null>(null)
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter | null>(null)
+  const filterRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setFilterAnchor(null)
+  }, [tab])
+
+  useEffect(() => {
+    if (!filterAnchor) return
+    function close(event: Event) {
+      if (!filterRef.current?.contains(event.target as Node)) setFilterAnchor(null)
+    }
+    function onKey(event: Event) {
+      if ((event as globalThis.KeyboardEvent).key === 'Escape') setFilterAnchor(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [filterAnchor])
+
+  const showFilterIcon = tab === 'log' || tab === 'commands'
+  const filterActive = (tab === 'commands' && commandTimeFilter !== null) || (tab === 'log' && historyFilter !== null)
 
   return (
     <aside className="sidebar">
@@ -62,23 +102,100 @@ export default function Sidebar(props: SidebarProps) {
         </button>
       </nav>
 
+      <div className="sidebar-search">
+        <div className="sidebar-search-box">
+          <svg className="sidebar-search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={SEARCH_PLACEHOLDERS[tab]}
+            aria-label="搜索侧栏内容"
+          />
+          {showFilterIcon ? (
+            <div className="sidebar-filter-root" ref={filterRef}>
+              <button
+                type="button"
+                className={`sidebar-search-filter${filterActive ? ' active' : ''}`}
+                onClick={(event) => {
+                  if (filterAnchor) {
+                    setFilterAnchor(null)
+                    return
+                  }
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setFilterAnchor({ top: rect.bottom + 6, left: rect.left })
+                }}
+                title={tab === 'log' ? '筛选历史提交' : '按时间筛选命令'}
+                aria-label={tab === 'log' ? '筛选历史提交' : '按时间筛选命令'}
+              >
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M2.5 3.5h11l-4.2 5v4l-2.6-1.3V8.5l-4.2-5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {filterAnchor ? (
+                <SidebarFilterPopover
+                  tab={tab}
+                  anchorRect={filterAnchor}
+                  log={log}
+                  commandTimeFilter={commandTimeFilter}
+                  historyFilter={historyFilter}
+                  onSelectCommandTime={setCommandTimeFilter}
+                  onSelectHistoryFilter={setHistoryFilter}
+                  onClose={() => setFilterAnchor(null)}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {searchQuery ? (
+            <button type="button" className="sidebar-search-clear" onClick={() => setSearchQuery('')} title="清空搜索" aria-label="清空搜索">
+              ×
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       <div className="panel-scroll">
         {tab === 'changes' ? (
           <ChangesPanel
             status={status}
             selectedPath={selectedPath}
+            searchQuery={searchQuery}
             busy={busy}
             onSelect={props.onSelect}
             onToggle={props.onToggle}
+            onStageAll={props.onStageAll}
             onUndo={props.onUndo}
             onHide={props.onHide}
           />
         ) : null}
         {tab === 'branches' ? (
-          <BranchPanel branches={branches} busy={busy} onSwitch={props.onSwitch} onCreate={props.onCreate} onDelete={props.onDelete} />
+          <BranchPanel
+            branches={branches}
+            searchQuery={searchQuery}
+            busy={busy}
+            onSwitch={props.onSwitch}
+            onCreate={props.onCreate}
+            onDelete={props.onDelete}
+          />
         ) : null}
-        {tab === 'log' ? <LogPanel entries={log} selectedHash={selectedCommitHash} onSelect={props.onSelectCommit} /> : null}
-        {tab === 'commands' ? <CommandLogPanel entries={commands} /> : null}
+        {tab === 'log' ? (
+          <LogPanel
+            entries={log}
+            selectedHash={selectedCommitHash}
+            currentOid={status?.oid ?? ''}
+            isDetached={status !== null && status.branch === null}
+            meta={meta}
+            searchQuery={searchQuery}
+            historyFilter={historyFilter}
+            busy={busy}
+            onSelect={props.onSelectCommit}
+            onSwitchToCommit={props.onSwitchToCommit}
+          />
+        ) : null}
+        {tab === 'commands' ? <CommandLogPanel entries={commands} searchQuery={searchQuery} timeFilter={commandTimeFilter} /> : null}
       </div>
 
       {tab === 'changes' ? (

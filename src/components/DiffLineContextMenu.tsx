@@ -72,6 +72,7 @@ export default function DiffLineContextMenu({ project, meta, target, onClose, on
   if (!target) return null
 
   const isWindows = meta?.platform === 'win32'
+  const isLineEmpty = target.text.trim() === ''
   const remoteLabel = meta?.remoteWeb ? `在 ${meta.remoteWeb.label} 中打开` : '在 GitHub/GitLab 中打开'
 
   async function handleCopyRef() {
@@ -147,7 +148,7 @@ export default function DiffLineContextMenu({ project, meta, target, onClose, on
       <button type="button" role="menuitem" onClick={handleCopyRef}>
         复制引用{target.lineNumber ? ` (:${target.lineNumber})` : ''}
       </button>
-      <button type="button" role="menuitem" onClick={handleCopyLine}>
+      <button type="button" role="menuitem" onClick={handleCopyLine} disabled={isLineEmpty}>
         复制行
       </button>
       <button type="button" role="menuitem" onClick={handleOpenRemote} disabled={!meta?.remoteWeb}>

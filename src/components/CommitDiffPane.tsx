@@ -11,13 +11,21 @@ interface CommitDiffPaneProps {
   commitHash: string
 }
 
+interface HunkExpandTrack {
+  up: number
+  down: number
+  origOldStart: number
+}
+
 interface FileDiffState {
   expanded: boolean
   loading: boolean
   error: string | null
   diff: CommitFileDiffResult | null
+  fileTotalLines?: number
   eofReached: boolean
   expandingKey: string | null
+  hunkExpanded?: Record<number, HunkExpandTrack>
 }
 
 const AUTO_EXPAND_COUNT = 10
@@ -31,6 +39,139 @@ function hunkRangeBottom(hunk: ParsedDiffHunk): number {
   return hunk.newStart + Math.max(hunk.newCount, 0) - 1
 }
 
+function computeHunkMeta(hunks: ParsedDiffHunk[], hunkIdx: number, state: FileDiffState, canExpandLines: boolean) {
+  const hunk = hunks[hunkIdx]
+  const prevBottom = hunkIdx > 0 ? hunkRangeBottom(hunks[hunkIdx - 1]) : 0
+  const topLine = hunkRangeTop(hunk)
+  const bottomLine = hunkRangeBottom(hunk)
+  const isLastHunk = hunkIdx === hunks.length - 1
+  const nextTop = isLastHunk ? Number.POSITIVE_INFINITY : hunkRangeTop(hunks[hunkIdx + 1])
+  const gapAbove = topLine - prevBottom - 1
+  let gapBelow: number | null = null
+  if (!isLastHunk) gapBelow = nextTop - bottomLine - 1
+  else if (typeof state.fileTotalLines === 'number') gapBelow = Math.max(0, state.fileTotalLines - bottomLine)
+
+  const isMiddleMergeAbove = hunkIdx > 0 && gapAbove > 0 && gapAbove < CONTEXT_STEP * 2
+  const isMiddleMergeBelow = !isLastHunk && gapBelow !== null && gapBelow > 0 && gapBelow < CONTEXT_STEP * 2
+  const canUp = canExpandLines && gapAbove > 0 && !isMiddleMergeAbove
+  const canDown =
+    canExpandLines && !isMiddleMergeBelow && (isLastHunk ? !state.eofReached && (gapBelow === null || gapBelow > 0) : (gapBelow ?? 0) > 0)
+
+  return {
+    gapAbove,
+    isMiddleMergeAbove,
+    canUp,
+    canDown,
+    upStep: Math.min(CONTEXT_STEP, gapAbove),
+    downStep: gapBelow === null ? CONTEXT_STEP : Math.min(CONTEXT_STEP, gapBelow),
+  }
+}
+
+function HunkTopBar({
+  hunkIdx,
+  state,
+  meta,
+  expandedUp,
+  onExpandContext,
+  onCollapseContext,
+}: {
+  hunkIdx: number
+  state: FileDiffState
+  meta: ReturnType<typeof computeHunkMeta>
+  expandedUp: number
+  onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
+  onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
+}) {
+  if (!meta.isMiddleMergeAbove && !meta.canUp && expandedUp <= 0) return null
+  const middleBusy = hunkIdx > 0 && state.expandingKey === `${hunkIdx - 1}-down`
+  const upBusy = state.expandingKey === `${hunkIdx}-up`
+  const busy = Boolean(state.expandingKey)
+
+  return (
+    <div className="context-expand-row">
+      {meta.isMiddleMergeAbove ? (
+        <button
+          type="button"
+          className="context-expand-btn"
+          disabled={busy}
+          onClick={() => onExpandContext(hunkIdx - 1, 'down', meta.gapAbove)}
+          title={`展开中间剩余 ${meta.gapAbove} 行上下文`}
+        >
+          {middleBusy ? '展开中…' : `↕ 展开中间 ${meta.gapAbove} 行`}
+        </button>
+      ) : meta.canUp ? (
+        <button
+          type="button"
+          className="context-expand-btn"
+          disabled={busy}
+          onClick={() => onExpandContext(hunkIdx, 'up', meta.upStep)}
+          title={`向上展开 ${meta.upStep} 行上下文`}
+        >
+          {upBusy ? '展开中…' : `↑ 向上展开 ${meta.upStep} 行`}
+        </button>
+      ) : null}
+      {expandedUp > 0 ? (
+        <button
+          type="button"
+          className="context-collapse-btn"
+          disabled={busy}
+          onClick={() => onCollapseContext(hunkIdx, 'up')}
+          title={`收起向上展开的 ${expandedUp} 行`}
+        >
+          ↓ 收起 ({expandedUp})
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+function HunkBottomBar({
+  hunkIdx,
+  state,
+  meta,
+  expandedDown,
+  onExpandContext,
+  onCollapseContext,
+}: {
+  hunkIdx: number
+  state: FileDiffState
+  meta: ReturnType<typeof computeHunkMeta>
+  expandedDown: number
+  onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
+  onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
+}) {
+  if (!meta.canDown && expandedDown <= 0) return null
+  const downBusy = state.expandingKey === `${hunkIdx}-down`
+  const busy = Boolean(state.expandingKey)
+
+  return (
+    <div className="context-expand-row">
+      {meta.canDown ? (
+        <button
+          type="button"
+          className="context-expand-btn"
+          disabled={busy}
+          onClick={() => onExpandContext(hunkIdx, 'down', meta.downStep)}
+          title={`向下展开 ${meta.downStep} 行上下文`}
+        >
+          {downBusy ? '展开中…' : `↓ 向下展开 ${meta.downStep} 行`}
+        </button>
+      ) : null}
+      {expandedDown > 0 ? (
+        <button
+          type="button"
+          className="context-collapse-btn"
+          disabled={busy}
+          onClick={() => onCollapseContext(hunkIdx, 'down')}
+          title={`收起向下展开的 ${expandedDown} 行`}
+        >
+          ↑ 收起 ({expandedDown})
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function CommitFileBlock({
   commitHash,
   file,
@@ -38,6 +179,7 @@ function CommitFileBlock({
   selectedLineKey,
   onToggle,
   onExpandContext,
+  onCollapseContext,
   onSelectLine,
   onContextMenuLine,
 }: {
@@ -46,7 +188,8 @@ function CommitFileBlock({
   state: FileDiffState
   selectedLineKey: string | null
   onToggle: () => void
-  onExpandContext: (hunkIndex: number, direction: 'up' | 'down') => void
+  onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
+  onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
   onSelectLine: (key: string) => void
   onContextMenuLine: (event: ReactMouseEvent<HTMLDivElement>, key: string, line: ParsedDiffLine) => void
 }) {
@@ -78,28 +221,21 @@ function CommitFileBlock({
           {diff && !diff.binary && diff.hunks.length > 0 ? (
             <div className="commit-hunks">
               {diff.hunks.map((hunk, hunkIdx) => {
-                const prevBottom = hunkIdx > 0 ? hunkRangeBottom(diff.hunks[hunkIdx - 1]) : 0
-                const topLine = hunkRangeTop(hunk)
-                const bottomLine = hunkRangeBottom(hunk)
-                const nextTop = hunkIdx < diff.hunks.length - 1 ? hunkRangeTop(diff.hunks[hunkIdx + 1]) : Number.POSITIVE_INFINITY
-                const canUp = canExpandLines && topLine > prevBottom + 1
-                const canDown = canExpandLines && (hunkIdx < diff.hunks.length - 1 ? bottomLine < nextTop - 1 : !state.eofReached)
-                const upBusy = state.expandingKey === `${hunkIdx}-up`
-                const downBusy = state.expandingKey === `${hunkIdx}-down`
+                const hunkMeta = computeHunkMeta(diff.hunks, hunkIdx, state, canExpandLines)
+                const track = state.hunkExpanded?.[hunkIdx]
+                const expandedUp = track?.up ?? 0
+                const expandedDown = track?.down ?? 0
 
                 return (
                   <div key={`${commitHash}-${file.path}-${hunkIdx}`} className="commit-hunk">
-                    {canUp ? (
-                      <button
-                        type="button"
-                        className="context-expand-btn"
-                        disabled={Boolean(state.expandingKey)}
-                        onClick={() => onExpandContext(hunkIdx, 'up')}
-                        title="向上展开 10 行上下文"
-                      >
-                        {upBusy ? '展开中…' : '↑ 向上展开 10 行'}
-                      </button>
-                    ) : null}
+                    <HunkTopBar
+                      hunkIdx={hunkIdx}
+                      state={state}
+                      meta={hunkMeta}
+                      expandedUp={expandedUp}
+                      onExpandContext={onExpandContext}
+                      onCollapseContext={onCollapseContext}
+                    />
                     <div className="diff-line hunk">{`@@ -${hunk.oldStart},${hunk.oldCount} +${hunk.newStart},${hunk.newCount} @@`}</div>
                     <pre className="diff commit-diff-pre">
                       {hunk.lines.map((line, lineIdx) => {
@@ -121,17 +257,14 @@ function CommitFileBlock({
                         )
                       })}
                     </pre>
-                    {canDown ? (
-                      <button
-                        type="button"
-                        className="context-expand-btn"
-                        disabled={Boolean(state.expandingKey)}
-                        onClick={() => onExpandContext(hunkIdx, 'down')}
-                        title="向下展开 10 行上下文"
-                      >
-                        {downBusy ? '展开中…' : '↓ 向下展开 10 行'}
-                      </button>
-                    ) : null}
+                    <HunkBottomBar
+                      hunkIdx={hunkIdx}
+                      state={state}
+                      meta={hunkMeta}
+                      expandedDown={expandedDown}
+                      onExpandContext={onExpandContext}
+                      onCollapseContext={onCollapseContext}
+                    />
                   </div>
                 )
               })}
@@ -248,17 +381,18 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
     }
   }
 
-  async function expandContext(file: CommitFileSummary, hunkIndex: number, direction: 'up' | 'down') {
+  async function expandContext(file: CommitFileSummary, hunkIndex: number, direction: 'up' | 'down', customStep?: number) {
     const state = fileStates[file.path]
     if (!state?.diff) return
     const hunks = state.diff.hunks
     const hunk = hunks[hunkIndex]
     if (!hunk) return
 
+    const step = customStep ?? CONTEXT_STEP
     const prevBottom = hunkIndex > 0 ? hunkRangeBottom(hunks[hunkIndex - 1]) : 0
     const nextTop = hunkIndex < hunks.length - 1 ? hunkRangeTop(hunks[hunkIndex + 1]) : Number.POSITIVE_INFINITY
-    const start = direction === 'up' ? Math.max(prevBottom + 1, hunkRangeTop(hunk) - CONTEXT_STEP) : hunkRangeBottom(hunk) + 1
-    const end = direction === 'up' ? hunkRangeTop(hunk) - 1 : Math.min(nextTop - 1, hunkRangeBottom(hunk) + CONTEXT_STEP)
+    const start = direction === 'up' ? Math.max(prevBottom + 1, hunkRangeTop(hunk) - step) : hunkRangeBottom(hunk) + 1
+    const end = direction === 'up' ? hunkRangeTop(hunk) - 1 : Math.min(nextTop - 1, hunkRangeBottom(hunk) + step)
 
     if (start > end) return
     const key = `${hunkIndex}-${direction}`
@@ -303,7 +437,16 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
           [file.path]: {
             ...cur,
             expandingKey: null,
+            fileTotalLines: res.totalLines > 0 ? res.totalLines : cur.fileTotalLines,
             eofReached: direction === 'down' && hunkIndex === hunks.length - 1 ? res.eof : cur.eofReached,
+            hunkExpanded: {
+              ...cur.hunkExpanded,
+              [hunkIndex]: {
+                up: (cur.hunkExpanded?.[hunkIndex]?.up ?? 0) + (direction === 'up' ? added.length : 0),
+                down: (cur.hunkExpanded?.[hunkIndex]?.down ?? 0) + (direction === 'down' ? added.length : 0),
+                origOldStart: cur.hunkExpanded?.[hunkIndex]?.origOldStart ?? hunk.oldStart,
+              },
+            },
             diff: { ...cur.diff, hunks: nextHunks },
           },
         }
@@ -314,6 +457,53 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
         [file.path]: { ...prev[file.path], expandingKey: null, error: messageOf(err) },
       }))
     }
+  }
+
+  function collapseContext(file: CommitFileSummary, hunkIndex: number, direction: 'up' | 'down') {
+    setFileStates((prev) => {
+      const cur = prev[file.path]
+      const track = cur?.hunkExpanded?.[hunkIndex]
+      if (!cur?.diff || !track) return prev
+      const count = direction === 'up' ? track.up : track.down
+      if (count <= 0) return prev
+
+      const nextHunks = cur.diff.hunks.map((item, idx) => {
+        if (idx !== hunkIndex) return item
+        if (direction === 'up') {
+          return {
+            ...item,
+            oldStart: track.origOldStart,
+            oldCount: Math.max(0, item.oldCount - count),
+            newStart: item.newStart + count,
+            newCount: Math.max(0, item.newCount - count),
+            lines: item.lines.slice(count),
+          }
+        }
+        return {
+          ...item,
+          oldCount: Math.max(0, item.oldCount - count),
+          newCount: Math.max(0, item.newCount - count),
+          lines: item.lines.slice(0, item.lines.length - count),
+        }
+      })
+
+      return {
+        ...prev,
+        [file.path]: {
+          ...cur,
+          eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? false : cur.eofReached,
+          hunkExpanded: {
+            ...cur.hunkExpanded,
+            [hunkIndex]: {
+              ...track,
+              up: direction === 'up' ? 0 : track.up,
+              down: direction === 'down' ? 0 : track.down,
+            },
+          },
+          diff: { ...cur.diff, hunks: nextHunks },
+        },
+      }
+    })
   }
 
   return (
@@ -361,7 +551,8 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
                     state={state}
                     selectedLineKey={selectedLineKey}
                     onToggle={() => toggleFile(file)}
-                    onExpandContext={(hunkIdx, dir) => expandContext(file, hunkIdx, dir)}
+                    onExpandContext={(hunkIdx, dir, step) => expandContext(file, hunkIdx, dir, step)}
+                    onCollapseContext={(hunkIdx, dir) => collapseContext(file, hunkIdx, dir)}
                     onSelectLine={setSelectedLineKey}
                     onContextMenuLine={(event, key, line) => {
                       event.preventDefault()

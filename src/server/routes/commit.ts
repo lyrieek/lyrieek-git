@@ -65,8 +65,8 @@ export function registerCommitRoutes(server: FastifyInstance) {
       .split('\u001E')
       .filter((record) => record.trim() !== '')
       .map((record) => {
-        const [hash, short, author, date, subject, refs] = record.split('\0')
-        return { hash, short, author, date, subject, refs: refs ?? '' }
+        const [rawHash, short, author, date, subject, refs] = record.split('\0')
+        return { hash: rawHash.trim(), short: short.trim(), author, date, subject, refs: refs ?? '' }
       })
     return ok(entries)
   })
