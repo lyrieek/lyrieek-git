@@ -1,0 +1,105 @@
+:root {
+  --text: #5b5566;
+  --text-h: #120d1a;
+  --bg: #f8f7ff;
+  --surface: #ffffff;
+  --surface-2: #f2f0fb;
+  --border: rgba(120, 100, 180, 0.18);
+  --border-strong: rgba(120, 100, 180, 0.34);
+  --accent: #7c3aed;
+  --accent-2: #0e95b3;
+  --accent-bg: rgba(124, 58, 237, 0.12);
+  --danger: #dc2626;
+  --ok: #16a34a;
+  --diff-add-bg: rgba(22, 163, 74, 0.12);
+  --diff-add-fg: #15803d;
+  --diff-del-bg: rgba(220, 38, 38, 0.1);
+  --diff-del-fg: #b91c1c;
+  --shadow: 0 12px 32px rgba(24, 16, 48, 0.16);
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --text: #aeb7c6;
+  --text-h: #f5f7ff;
+  --bg: #0f1220;
+  --surface: #151a2b;
+  --surface-2: #1d2236;
+  --border: rgba(140, 160, 255, 0.16);
+  --border-strong: rgba(140, 160, 255, 0.32);
+  --accent: #a78bfa;
+  --accent-2: #22d3ee;
+  --accent-bg: rgba(167, 139, 250, 0.16);
+  --danger: #f87171;
+  --ok: #4ade80;
+  --diff-add-bg: rgba(34, 197, 94, 0.16);
+  --diff-add-fg: #86efac;
+  --diff-del-bg: rgba(248, 113, 113, 0.14);
+  --diff-del-fg: #fca5a5;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font: 14px/1.5 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+}
+
+::selection {
+  background: var(--accent-bg);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--border-strong);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

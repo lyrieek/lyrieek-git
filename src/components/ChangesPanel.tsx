@@ -1,0 +1,164 @@
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import Tooltip from './Tooltip'
+import type { FileChange, RepoStatus } from '../types'
+
+interface ChangesPanelProps {
+  status: RepoStatus | null
+  selectedPath: string
+  busy: boolean
+  onSelect: (change: FileChange) => void
+  onToggle: (change: FileChange) => void
+  onUndo: () => void
+  onHide: (path: string) => void
+}
+
+interface ContextMenuState {
+  x: number
+  y: number
+  change: FileChange
+}
+
+function statusText(change: FileChange): string {
+  const index = change.index === '.' ? ' ' : change.index
+  const worktree = change.worktree === '.' ? ' ' : change.worktree
+  return `${index}${worktree}`
+}
+
+function Row({
+  change,
+  active,
+  onSelect,
+  onToggle,
+  onContextMenu,
+}: {
+  change: FileChange
+  active: boolean
+  onSelect: () => void
+  onToggle: () => void
+  onContextMenu: (event: ReactMouseEvent<HTMLDivElement>) => void
+}) {
+  return (
+    <div className={`row${active ? ' active' : ''}`} onContextMenu={onContextMenu}>
+      <button type="button" className="row-path" onClick={onSelect} title={change.path}>
+        <span className={`code kind-${change.kind}`}>{statusText(change)}</span>
+        <span className="path">{change.origPath ? `${change.origPath} → ${change.path}` : change.path}</span>
+      </button>
+      <Tooltip
+        item={{
+          title: change.staged ? '取消暂存' : '暂存',
+          description: (
+            <>
+              {change.staged ? (
+                <>
+                  取消暂存 <code>{change.path}</code>。
+                </>
+              ) : (
+                <>
+                  暂存工作区中的改动 <code>{change.path}</code>。
+                </>
+              )}
+            </>
+          ),
+          command: change.staged ? `git reset -q HEAD -- ${change.path}` : `git add -- ${change.path}`,
+        }}
+      >
+        <button type="button" className="mini" onClick={onToggle}>
+          {change.staged ? '−' : '+'}
+        </button>
+      </Tooltip>
+    </div>
+  )
+}
+
+export default function ChangesPanel({ status, selectedPath, busy, onSelect, onToggle, onUndo, onHide }: ChangesPanelProps) {
+  const [menu, setMenu] = useState<ContextMenuState | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menu) return
+    function close(event: Event) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null)
+    }
+    function onKey(event: Event) {
+      if ((event as globalThis.KeyboardEvent).key === 'Escape') setMenu(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', close, true)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', close, true)
+    }
+  }, [menu])
+
+  function openMenu(event: ReactMouseEvent<HTMLDivElement>, change: FileChange) {
+    event.preventDefault()
+    setMenu({ x: event.clientX, y: event.clientY, change })
+  }
+
+  const staged = status?.changes.filter((change) => change.staged) ?? []
+  const unstaged = status?.changes.filter((change) => !change.staged) ?? []
+
+  return (
+    <div className="panel">
+      {unstaged.length > 0 ? (
+        <>
+          <div className="section-title">
+            未暂存 <span>{unstaged.length}</span>
+          </div>
+          {unstaged.map((change) => (
+            <Row
+              key={`u-${change.path}`}
+              change={change}
+              active={change.path === selectedPath}
+              onSelect={() => onSelect(change)}
+              onToggle={() => onToggle(change)}
+              onContextMenu={(event) => openMenu(event, change)}
+            />
+          ))}
+        </>
+      ) : null}
+
+      {staged.length > 0 ? (
+        <>
+          <div className="section-title">
+            已暂存 <span>{staged.length}</span>
+          </div>
+          {staged.map((change) => (
+            <Row
+              key={`s-${change.path}`}
+              change={change}
+              active={change.path === selectedPath}
+              onSelect={() => onSelect(change)}
+              onToggle={() => onToggle(change)}
+              onContextMenu={(event) => openMenu(event, change)}
+            />
+          ))}
+          <button type="button" className="ghost" onClick={onUndo} disabled={busy}>
+            全部取消暂存
+          </button>
+        </>
+      ) : null}
+
+      {status && status.changes.length === 0 ? <p className="empty">工作区干净</p> : null}
+
+      {menu ? (
+        <div ref={menuRef} className="context-menu" style={{ left: menu.x, top: menu.y }} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            disabled={busy || menu.change.kind === 'untracked' || menu.change.kind === 'ignored'}
+            onClick={() => {
+              onHide(menu.change.path)
+              setMenu(null)
+            }}
+          >
+            假定不变
+          </button>
+          {menu.change.kind === 'untracked' || menu.change.kind === 'ignored' ? <span className="context-hint">仅跟踪文件可用</span> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}

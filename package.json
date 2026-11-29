@@ -1,31 +1,58 @@
 {
-	"name": "@lyrieek/lyrieek-git",
-	"version": "0.1.2",
-	"description": "Git's Web visualization interface",
-	"author": {
-		"name": "lyrieek",
-		"email": "lyrieek@qq.com",
-		"url": "https://www.lyrieek.com"
-	},
-	"keywords": [
-		"git",
-		"gui",
-		"web-gui",
-		"visualization"
-	],
-	"license": "AGPL-3.0 License",
-	"bin": "dist/index.js",
-	"scripts": {},
-	"dependencies": {},
-	"devDependencies": {},
-	"browserslist": [
-		"> 1%",
-		"last 2 versions",
-		"not dead"
-	],
-	"publishConfig": {
-		"cache": "cache/.npm",
-		"registry": "https://npm.pkg.github.com/",
-		"access": "public"
-	}
+  "name": "lyrieek-git",
+  "version": "1.0.0",
+  "description": "Git's Web visualization interface",
+  "author": {
+    "name": "lyrieek",
+    "email": "lyrieek@qq.com",
+    "url": "https://www.lyrieek.com"
+  },
+  "keywords": [
+    "git",
+    "gui",
+    "web-gui",
+    "visualization"
+  ],
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "bin": {
+    "lyrieek-git": "dist/win/server.mjs"
+  },
+  "files": [
+    "dist/win",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false --include \"src/server/**/*\" src/server/index.ts -- --dev",
+    "build": "pnpm run build-base",
+    "build-base": "node scripts/clean.mjs dist/client dist/vite.config.json && tsc -b && vite build",
+    "build-win": "node scripts/clean.mjs dist/win && pnpm run build-base && node scripts/build-win.mjs",
+    "start": "node dist/win/server.mjs",
+    "lint": "oxfmt src --check && oxlint src",
+    "prepublishOnly": "pnpm build-win"
+  },
+  "dependencies": {
+    "@fastify/vite": "^10.0.0",
+    "execa": "^10.2.1",
+    "fastify": "^5.12.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "oxfmt": "^0.73.0",
+    "oxlint": "^1.90.0",
+    "rolldown": "1.2.16",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "publishConfig": {
+    "access": "public"
+  }
 }

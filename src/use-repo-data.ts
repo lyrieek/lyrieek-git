@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useState } from 'react'
+import * as api from './api'
+import type { BranchInfo, CommandLogEntry, CommitEntry, RepoStatus, StashEntry } from './types'
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function useRepoData(project: string) {
+  const [status, setStatus] = useState<RepoStatus | null>(null)
+  const [branches, setBranches] = useState<BranchInfo | null>(null)
+  const [log, setLog] = useState<CommitEntry[]>([])
+  const [commands, setCommands] = useState<CommandLogEntry[]>([])
+  const [hidden, setHidden] = useState<string[]>([])
+  const [stashes, setStashes] = useState<StashEntry[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = useCallback(async (name: string) => {
+    if (!name) return
+    setBusy(true)
+    setError(null)
+    try {
+      const [nextStatus, nextBranches, nextLog, nextHidden, nextCommands, nextStashes] = await Promise.all([
+        api.fetchStatus(name),
+        api.fetchBranches(name),
+        api.fetchLog(name),
+        api.fetchHidden(name),
+        api.fetchCommandLog(200),
+        api.fetchStashes(name),
+      ])
+      setStatus(nextStatus)
+      setBranches(nextBranches)
+      setLog(nextLog)
+      setHidden(nextHidden)
+      setCommands(nextCommands)
+      setStashes(nextStashes)
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (project) refresh(project)
+  }, [project, refresh])
+
+  return { status, branches, log, commands, hidden, stashes, busy, error, setError, setBusy, refresh }
+}

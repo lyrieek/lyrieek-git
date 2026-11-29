@@ -1,0 +1,151 @@
+export interface FileChange {
+  path: string
+  origPath?: string
+  index: string
+  worktree: string
+  kind: string
+  staged: boolean
+}
+
+export interface RepoStatus {
+  branch: string | null
+  oid: string | null
+  upstream: string | null
+  ahead: number
+  behind: number
+  changes: FileChange[]
+}
+
+export interface Project {
+  name: string
+  projectPath: string
+  selected: boolean
+  tags: string[]
+  languages: string[]
+  lang: string
+  addedAt?: string
+  status?: RepoStatus | null
+}
+
+export interface FsRoot {
+  label: string
+  path: string
+  kind: 'drive' | 'home'
+}
+
+export interface FsDirEntry {
+  name: string
+  path: string
+  isGit: boolean
+}
+
+export interface FsDirsResponse {
+  path: string
+  parent: string | null
+  dirs: FsDirEntry[]
+}
+
+export interface ScanProjectsResult {
+  scannedPath: string
+  added: Project[]
+  skippedCount: number
+  projects: Project[]
+}
+
+export interface BranchInfo {
+  current: string | null
+  all: string[]
+}
+
+export interface CommitEntry {
+  hash: string
+  short: string
+  author: string
+  date: string
+  subject: string
+  refs: string
+}
+
+export interface CommandLogEntry {
+  time: string
+  command: string
+  cwd: string
+  exitCode: number
+  durationMs: number
+}
+
+export interface StashEntry {
+  ref: string
+  message: string
+}
+
+export interface CommitDetailInfo {
+  hash: string
+  short: string
+  author: string
+  email: string
+  date: string
+  parents: string[]
+  message: string
+}
+
+export interface CommitFileSummary {
+  path: string
+  origPath?: string
+  status: string
+  additions: number | null
+  deletions: number | null
+  binary: boolean
+}
+
+export interface CommitSummaryResult {
+  commit: CommitDetailInfo
+  totalFiles: number
+  truncatedFiles: boolean
+  files: CommitFileSummary[]
+}
+
+export interface ParsedDiffLine {
+  type: 'context' | 'add' | 'del'
+  oldLine: number | null
+  newLine: number | null
+  text: string
+  truncated?: boolean
+}
+
+export interface ParsedDiffHunk {
+  header: string
+  oldStart: number
+  oldCount: number
+  newStart: number
+  newCount: number
+  lines: ParsedDiffLine[]
+}
+
+export interface CommitFileDiffResult {
+  path: string
+  binary: boolean
+  totalLines: number
+  truncated: boolean
+  hunks: ParsedDiffHunk[]
+}
+
+export interface ContextLinesResult {
+  lines: { lineNumber: number; text: string; truncated?: boolean }[]
+  totalLines: number
+  eof: boolean
+}
+
+export interface RemoteWebInfo {
+  provider: 'github' | 'gitlab'
+  label: 'GitHub' | 'GitLab'
+  baseUrl: string
+}
+
+export interface ProjectMeta {
+  projectPath: string
+  platform: string
+  remoteWeb: RemoteWebInfo | null
+}
+
+export type Tab = 'changes' | 'branches' | 'log' | 'commands'

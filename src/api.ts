@@ -1,0 +1,196 @@
+import type {
+  BranchInfo,
+  CommandLogEntry,
+  CommitEntry,
+  CommitFileDiffResult,
+  CommitSummaryResult,
+  ContextLinesResult,
+  FsDirsResponse,
+  FsRoot,
+  Project,
+  ProjectMeta,
+  RepoStatus,
+  ScanProjectsResult,
+  StashEntry,
+} from './types'
+
+interface ApiOk<T> {
+  ok: true
+  data: T
+}
+
+interface ApiError {
+  ok: false
+  error: { message: string }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...init,
+  })
+  const payload = (await response.json()) as ApiOk<T> | ApiError
+  if (!response.ok || payload.ok === false) {
+    const message = payload.ok ? `HTTP ${response.status}` : payload.error.message
+    throw new Error(message)
+  }
+  return payload.data
+}
+
+function query(params: Record<string, string>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value) search.set(key, value)
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+export function fetchProjects(): Promise<Project[]> {
+  return request<Project[]>('/project/list')
+}
+
+export function selectProject(project: string): Promise<Project> {
+  return request<Project>('/project/select', { method: 'POST', body: JSON.stringify({ project }) })
+}
+
+export function updateProject(name: string, patch: { tags?: string[]; languages?: string[]; lang?: string }): Promise<Project> {
+  return request<Project>('/project', { method: 'PATCH', body: JSON.stringify({ name, ...patch }) })
+}
+
+export function removeProject(name: string): Promise<{ removed: string; selected: string | null }> {
+  return request<{ removed: string; selected: string | null }>('/project', { method: 'DELETE', body: JSON.stringify({ name }) })
+}
+
+export function fetchFsRoots(): Promise<FsRoot[]> {
+  return request<FsRoot[]>('/project/fs/roots')
+}
+
+export function fetchFsDirs(dirPath?: string): Promise<FsDirsResponse> {
+  return request<FsDirsResponse>(`/project/fs/dirs${query(dirPath ? { path: dirPath } : {})}`)
+}
+
+export function scanProjects(dirPath: string, maxDepth = 4): Promise<ScanProjectsResult> {
+  return request<ScanProjectsResult>('/project/scan', { method: 'POST', body: JSON.stringify({ path: dirPath, maxDepth }) })
+}
+
+export function fetchStatus(project: string): Promise<RepoStatus> {
+  return request<RepoStatus>(`/status${query({ project })}`)
+}
+
+export function fetchBranches(project: string): Promise<BranchInfo> {
+  return request<BranchInfo>(`/branch${query({ project })}`)
+}
+
+export function fetchLog(project: string, size = 40): Promise<CommitEntry[]> {
+  return request<CommitEntry[]>(`/log${query({ project, size: String(size) })}`)
+}
+
+export function fetchCommitSummary(project: string, ref: string): Promise<CommitSummaryResult> {
+  return request<CommitSummaryResult>(`/commit/summary${query({ project, ref })}`)
+}
+
+export function fetchCommitFileDiff(project: string, ref: string, path: string, origPath?: string): Promise<CommitFileDiffResult> {
+  return request<CommitFileDiffResult>(`/commit/file-diff${query({ project, ref, path, origPath: origPath ?? '' })}`)
+}
+
+export function fetchCommitFileLines(
+  project: string,
+  ref: string,
+  path: string,
+  start: number,
+  end: number,
+  maxChars?: number,
+): Promise<ContextLinesResult> {
+  return request<ContextLinesResult>(
+    `/commit/file-lines${query({ project, ref, path, start: String(start), end: String(end), maxChars: maxChars ? String(maxChars) : '' })}`,
+  )
+}
+
+export function fetchProjectMeta(project: string): Promise<ProjectMeta> {
+  return request<ProjectMeta>(`/project/meta${query({ project })}`)
+}
+
+export function openInExplorer(project: string, filePath: string): Promise<{ path: string }> {
+  return request<{ path: string }>(`/project/explorer${query({ project, path: filePath, select: '1' })}`)
+}
+
+export function fetchDiff(project: string, file: string, staged: boolean): Promise<{ diff: string }> {
+  return request<{ diff: string }>('/diff', { method: 'POST', body: JSON.stringify({ project, file, staged }) })
+}
+
+export function fetchFile(project: string, path: string): Promise<{ content: string }> {
+  return request<{ content: string }>(`/file${query({ project, path })}`)
+}
+
+export function stagePaths(project: string, paths: string[]): Promise<unknown> {
+  return request<unknown>('/stage/add', { method: 'POST', body: JSON.stringify({ project, paths }) })
+}
+
+export function unstagePaths(project: string, paths: string[]): Promise<unknown> {
+  return request<unknown>('/stage/unstage', { method: 'POST', body: JSON.stringify({ project, paths }) })
+}
+
+export function undoStage(project: string): Promise<unknown> {
+  return request<unknown>('/stage/undo', { method: 'POST', body: JSON.stringify({ project }) })
+}
+
+export type BranchAction = 'switch' | 'create' | 'rename' | 'delete'
+
+export function branchAction(project: string, action: BranchAction, payload: Record<string, string | boolean>): Promise<unknown> {
+  return request<unknown>('/branch', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })
+}
+
+export function commitChanges(project: string, message: string, signOff: boolean, gpg: boolean, force = false): Promise<unknown> {
+  return request<unknown>('/commit', { method: 'POST', body: JSON.stringify({ project, message, signOff, gpg, force }) })
+}
+
+export type RemoteAction = 'fetch' | 'pull' | 'push'
+
+export interface RemoteInfo {
+  name: string
+  fetchUrl: string
+  pushUrl: string
+}
+
+export function fetchRemotes(project: string): Promise<RemoteInfo[]> {
+  return request<RemoteInfo[]>(`/remote${query({ project })}`)
+}
+
+export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean> = {}): Promise<unknown> {
+  return request<unknown>(`/remote/${action}`, { method: 'POST', body: JSON.stringify({ project, ...options }) })
+}
+
+export function fetchGraph(project: string): Promise<{ graph: string }> {
+  return request<{ graph: string }>(`/graph${query({ project })}`)
+}
+
+export function resetTo(project: string, mode: 'soft' | 'mixed' | 'hard', ref: string, force = false): Promise<unknown> {
+  return request<unknown>('/reset', { method: 'POST', body: JSON.stringify({ project, mode, ref, force }) })
+}
+
+export function fetchCommandLog(limit = 200): Promise<CommandLogEntry[]> {
+  return request<CommandLogEntry[]>(`/command-log${query({ limit: String(limit) })}`)
+}
+
+export function fetchHidden(project: string): Promise<string[]> {
+  return request<string[]>(`/stage/hidden${query({ project })}`)
+}
+
+export function hidePath(project: string, path: string): Promise<unknown> {
+  return request<unknown>('/stage/hide', { method: 'POST', body: JSON.stringify({ project, path }) })
+}
+
+export function unhidePath(project: string, path: string): Promise<unknown> {
+  return request<unknown>('/stage/unhide', { method: 'POST', body: JSON.stringify({ project, path }) })
+}
+
+export type StashAction = 'push' | 'apply' | 'pop' | 'drop'
+
+export function stashAction(project: string, action: StashAction, payload: Record<string, string> = {}): Promise<unknown> {
+  return request<unknown>('/stash', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })
+}
+
+export function fetchStashes(project: string): Promise<StashEntry[]> {
+  return request<StashEntry[]>(`/stash${query({ project })}`)
+}

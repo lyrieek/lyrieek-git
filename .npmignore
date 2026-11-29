@@ -1,6 +1,7 @@
 .git
 .vscode
+.idea
 node_modules
-server/node_modules
-customSetting/index.json
+src
+scripts
 *.map

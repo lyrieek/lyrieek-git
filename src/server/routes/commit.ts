@@ -1,0 +1,160 @@
+import path from 'node:path'
+import type { FastifyInstance } from 'fastify'
+import { getCommitFileDiff, getCommitSummary, getFileContextLines } from '../lib/commit-diff.js'
+import { HttpError } from '../lib/errors.js'
+import { runGit } from '../lib/git.js'
+import { ok } from '../lib/http.js'
+import { resolveSafe } from '../lib/paths.js'
+import { assertRef } from '../lib/refs.js'
+import { resolveProject } from '../lib/settings.js'
+
+const COMMIT_TIMEOUT = 120_000
+const MAX_SHOW_BYTES = 1024 * 1024
+const LOG_FORMAT = '%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x1e'
+
+export function registerCommitRoutes(server: FastifyInstance) {
+  server.post<{ Body: { project?: string; message: string; date?: string; gpg?: boolean; signOff?: boolean; allowEmpty?: boolean } }>(
+    '/api/commit',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            message: { type: 'string', minLength: 1 },
+            date: { type: 'string' },
+            gpg: { type: 'boolean' },
+            signOff: { type: 'boolean' },
+            allowEmpty: { type: 'boolean' },
+          },
+          required: ['message'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const { message, date, gpg, signOff, allowEmpty } = request.body
+      if (!message.trim()) throw new HttpError(400, 'Commit message is required')
+
+      const args = ['-c', `commit.gpgsign=${gpg ? 'true' : 'false'}`, 'commit', '-F', '-']
+      if (signOff) args.push('-s')
+      if (allowEmpty) args.push('--allow-empty')
+
+      const env = date ? { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : process.env
+
+      const result = await runGit(args, { cwd: base, input: message, env, timeout: COMMIT_TIMEOUT })
+      return ok({ stdout: result.stdout })
+    },
+  )
+
+  server.get<{ Querystring: { project?: string; size?: string; skip?: string; ref?: string } }>('/api/log', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const size = Math.min(Math.max(Number(request.query.size) || 30, 1), 200)
+    const skip = Math.max(Number(request.query.skip) || 0, 0)
+    const args = ['log', '--no-color', `--pretty=format:${LOG_FORMAT}`, '-n', String(size), `--skip=${skip}`]
+    if (request.query.ref) args.push(assertRef(request.query.ref))
+
+    const result = await runGit(args, {
+      cwd: base,
+      allowFailure: true,
+    })
+    if (result.exitCode !== 0) return ok([])
+
+    const entries = result.stdout
+      .split('\u001E')
+      .filter((record) => record.trim() !== '')
+      .map((record) => {
+        const [hash, short, author, date, subject, refs] = record.split('\0')
+        return { hash, short, author, date, subject, refs: refs ?? '' }
+      })
+    return ok(entries)
+  })
+
+  server.get<{ Querystring: { project?: string; max?: string } }>('/api/graph', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const max = Math.min(Math.max(Number(request.query.max) || 100, 1), 500)
+    const result = await runGit(['log', '--graph', '--oneline', '--decorate', '--all', '--no-color', '-n', String(max)], {
+      cwd: base,
+      allowFailure: true,
+    })
+    return ok({ graph: result.exitCode === 0 ? result.stdout : '' })
+  })
+
+  server.get<{ Querystring: { project?: string; ref: string; path?: string } }>('/api/show', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const ref = assertRef(request.query.ref)
+    let spec = ref
+    let relative: string | null = null
+    if (request.query.path) {
+      const absolute = resolveSafe(base, request.query.path)
+      relative = path.relative(base, absolute).split(path.sep).join('/')
+      spec = `${ref}:${relative}`
+    }
+    const result = await runGit(['show', '--no-color', spec], { cwd: base })
+    if (Buffer.byteLength(result.stdout, 'utf8') > MAX_SHOW_BYTES) {
+      throw new HttpError(413, `Output is larger than ${MAX_SHOW_BYTES} bytes`)
+    }
+    return ok({ ref, path: relative, content: result.stdout })
+  })
+
+  server.get<{ Querystring: { project?: string; ref: string } }>('/api/commit/summary', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const ref = assertRef(request.query.ref)
+    return ok(await getCommitSummary(base, ref))
+  })
+
+  server.get<{ Querystring: { project?: string; ref: string; path: string; origPath?: string } }>('/api/commit/file-diff', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const ref = assertRef(request.query.ref)
+    if (!request.query.path) throw new HttpError(400, 'path is required')
+    const rel = path.relative(base, resolveSafe(base, request.query.path)).split(path.sep).join('/')
+    if (request.query.origPath) {
+      const origRel = path.relative(base, resolveSafe(base, request.query.origPath)).split(path.sep).join('/')
+      return ok(await getCommitFileDiff(base, ref, rel, origRel))
+    }
+    return ok(await getCommitFileDiff(base, ref, rel))
+  })
+
+  server.get<{ Querystring: { project?: string; ref: string; path: string; start?: string; end?: string; maxChars?: string } }>(
+    '/api/commit/file-lines',
+    async (request) => {
+      const base = resolveProject(request.query.project).projectPath
+      const ref = assertRef(request.query.ref)
+      if (!request.query.path) throw new HttpError(400, 'path is required')
+      const rel = path.relative(base, resolveSafe(base, request.query.path)).split(path.sep).join('/')
+      const startRaw = request.query.start ? Math.trunc(Number(request.query.start)) : 1
+      const start = Math.max(startRaw || 1, 1)
+      const defaultEnd = start + 9
+      const endRaw = request.query.end ? Math.trunc(Number(request.query.end)) : defaultEnd
+      const end = Math.max(endRaw || defaultEnd, start)
+      const charsRaw = request.query.maxChars ? Math.trunc(Number(request.query.maxChars)) : 500
+      const maxChars = Math.min(Math.max(charsRaw || 500, 100), 100_005)
+      return ok(await getFileContextLines(base, ref, rel, start, end, maxChars))
+    },
+  )
+
+  server.post<{ Body: { project?: string; mode: 'soft' | 'mixed' | 'hard'; ref: string } }>(
+    '/api/reset',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            mode: { type: 'string', enum: ['soft', 'mixed', 'hard'] },
+            ref: { type: 'string', minLength: 1 },
+          },
+          required: ['mode', 'ref'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const ref = assertRef(request.body.ref)
+      const result = await runGit(['reset', `--${request.body.mode}`, ref], { cwd: base })
+      return ok({ mode: request.body.mode, ref, stdout: result.stdout })
+    },
+  )
+}
