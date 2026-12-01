@@ -37,7 +37,7 @@ async function openInFileManager(target: string, selectFile = false): Promise<vo
   await execa(command, [target], { reject: false, timeout: 5000 })
 }
 
-export function registerProjectRoutes(server: FastifyInstance) {
+function registerProjectCrudRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/project/pwd', (request) => {
     return ok({ path: resolveProject(request.query.project).projectPath })
   })
@@ -104,7 +104,9 @@ export function registerProjectRoutes(server: FastifyInstance) {
       return ok(project)
     },
   )
+}
 
+function registerProjectFsRoutes(server: FastifyInstance) {
   server.get('/api/project/fs/roots', async () => {
     return ok(await listRoots())
   })
@@ -163,7 +165,9 @@ export function registerProjectRoutes(server: FastifyInstance) {
       return ok({ scannedPath, added, skippedCount, projects })
     },
   )
+}
 
+function registerProjectManageRoutes(server: FastifyInstance) {
   server.delete<{ Body: { name: string } }>(
     '/api/project',
     {
@@ -295,4 +299,10 @@ export function registerProjectRoutes(server: FastifyInstance) {
     }
     return ok(data)
   })
+}
+
+export function registerProjectRoutes(server: FastifyInstance) {
+  registerProjectCrudRoutes(server)
+  registerProjectFsRoutes(server)
+  registerProjectManageRoutes(server)
 }

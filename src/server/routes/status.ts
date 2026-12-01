@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
+import { HttpError } from '../lib/errors.js'
 import { runGit } from '../lib/git.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
@@ -60,4 +61,36 @@ export function registerStatusRoutes(server: FastifyInstance) {
     }
     return ok({ path: path.relative(base, absolute), size: stat.size, content: buffer.toString('utf8') })
   })
+
+  server.post<{ Body: { project?: string; path: string; kind?: string } }>(
+    '/api/file/delete',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            path: { type: 'string', minLength: 1 },
+            kind: { type: 'string' },
+          },
+          required: ['path'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const absolute = resolveSafe(base, request.body.path)
+      const relative = path.relative(base, absolute)
+      if (!relative || relative === '.') {
+        throw new HttpError(400, 'Cannot delete repository root')
+      }
+      if (request.body.kind === 'added') {
+        await runGit(['rm', '-f', '--', relative], { cwd: base })
+      } else {
+        await fs.rm(absolute, { recursive: true, force: true })
+      }
+      return ok({ path: relative })
+    },
+  )
 }

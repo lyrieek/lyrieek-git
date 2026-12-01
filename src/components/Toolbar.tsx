@@ -1,5 +1,6 @@
 import AssumeUnchanged from './AssumeUnchanged'
 import BranchChipPopover from './BranchChipPopover'
+import ProjectSelectPopover from './ProjectSelectPopover'
 import type { BranchInfo, Project, RepoStatus } from '../types'
 
 interface ToolbarProps {
@@ -65,16 +66,7 @@ export default function Toolbar({
   return (
     <header className="toolbar">
       <div className="brand">lyrieek-git</div>
-      <label className="field">
-        <span>项目</span>
-        <select value={project} onChange={(event) => onProject(event.target.value)}>
-          {projects.map((item) => (
-            <option key={item.name} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ProjectSelectPopover projects={projects} project={project} onProject={onProject} />
       <button type="button" onClick={onOpenProjectPicker} disabled={busy} title="选择目录扫描导入或管理项目">
         选择项目…
       </button>

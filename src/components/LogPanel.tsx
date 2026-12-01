@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { MenuIcon } from './ContextMenuIcons'
 import type { CommitEntry, ProjectMeta } from '../types'
 
 export type HistoryFilter = { kind: 'time'; value: '3m' | '3m-30m' | '30m+' } | { kind: 'quarter'; year: number; quarter: 1 | 2 | 3 | 4 }
@@ -196,15 +197,19 @@ export default function LogPanel({
       {menuTarget ? (
         <div ref={menuRef} className="context-menu diff-context-menu" style={{ left: menuLeft, top: menuTop }} role="menu">
           <button type="button" role="menuitem" onClick={handleOpenRemote} disabled={!meta?.remoteWeb}>
+            <MenuIcon name="external" />
             {remoteLabel}
           </button>
           <button type="button" role="menuitem" onClick={handleSwitch} disabled={busy}>
+            <MenuIcon name="switch" />
             切换到此提交
           </button>
           <button type="button" role="menuitem" onClick={() => handleCopyHash(menuTarget.entry.short)}>
+            <MenuIcon name="copy" />
             复制短 Hash ({menuTarget.entry.short})
           </button>
           <button type="button" role="menuitem" onClick={() => handleCopyHash(menuTarget.entry.hash)}>
+            <MenuIcon name="copy" />
             复制完整 Hash
           </button>
         </div>

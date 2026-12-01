@@ -67,6 +67,63 @@ function computeHunkMeta(hunks: ParsedDiffHunk[], hunkIdx: number, state: FileDi
   }
 }
 
+const COMMIT_MSG_COLLAPSED_LINES = 2
+const COMMIT_MSG_DEFAULT_LINES = 20
+const COMMIT_MSG_MAX_LINES = 2000
+
+function CommitDetailMessage({ message }: { message: string }) {
+  const [mode, setMode] = useState<'collapsed' | 'default' | 'expanded'>('default')
+  const lines = message.split(/\r?\n/u)
+  const totalLines = lines.length
+
+  const visibleLimit = mode === 'collapsed' ? COMMIT_MSG_COLLAPSED_LINES : mode === 'default' ? COMMIT_MSG_DEFAULT_LINES : COMMIT_MSG_MAX_LINES
+
+  const shownLines = lines.slice(0, visibleLimit)
+  const shownCount = shownLines.length
+  const canExpand = mode === 'collapsed' ? totalLines > COMMIT_MSG_COLLAPSED_LINES : mode === 'default' && totalLines > COMMIT_MSG_DEFAULT_LINES
+  const canCollapse = totalLines > COMMIT_MSG_COLLAPSED_LINES && mode !== 'collapsed'
+  const hitMaxLimit = mode === 'expanded' && totalLines > COMMIT_MSG_MAX_LINES
+
+  const expandTarget = mode === 'collapsed' ? Math.min(totalLines, COMMIT_MSG_DEFAULT_LINES) : Math.min(totalLines, COMMIT_MSG_MAX_LINES)
+  const expandLabel =
+    mode === 'collapsed'
+      ? expandTarget === totalLines
+        ? `↓ 展开全部 ${totalLines} 行`
+        : `↓ 展开 (${expandTarget}/${totalLines} 行)`
+      : totalLines > COMMIT_MSG_MAX_LINES
+        ? `↓ 展开更多 (最多 ${COMMIT_MSG_MAX_LINES} 行，共 ${totalLines} 行)`
+        : `↓ 展开全部 ${totalLines} 行 (剩余 ${totalLines - shownCount} 行)`
+
+  return (
+    <div className="commit-detail-msg-box">
+      <pre className="commit-detail-msg">{shownLines.join('\n')}</pre>
+      {canExpand || canCollapse || hitMaxLimit ? (
+        <div className="context-expand-row commit-msg-expand-row">
+          {canExpand ? (
+            <button type="button" className="context-expand-btn" onClick={() => setMode(mode === 'collapsed' ? 'default' : 'expanded')}>
+              {expandLabel}
+            </button>
+          ) : hitMaxLimit ? (
+            <span className="commit-msg-limit-note">
+              已展示前 {COMMIT_MSG_MAX_LINES} 行（共 {totalLines} 行，超出部分无法显示）
+            </span>
+          ) : null}
+          {canCollapse ? (
+            <button
+              type="button"
+              className="context-collapse-btn"
+              onClick={() => setMode('collapsed')}
+              title={`收起为前 ${COMMIT_MSG_COLLAPSED_LINES} 行`}
+            >
+              ↑ 收起 ({shownCount})
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function HunkTopBar({
   hunkIdx,
   state,
@@ -277,6 +334,94 @@ function CommitFileBlock({
   )
 }
 
+function applyExpandedLines(
+  cur: FileDiffState,
+  hunkIndex: number,
+  direction: 'up' | 'down',
+  start: number,
+  origOldStart: number,
+  added: ParsedDiffLine[],
+  totalLines: number,
+  eof: boolean,
+): FileDiffState {
+  if (!cur.diff) return cur
+  const nextHunks = cur.diff.hunks.map((item, idx) => {
+    if (idx !== hunkIndex) return item
+    if (direction === 'up') {
+      return {
+        ...item,
+        oldStart: Math.max(1, item.oldStart - added.length),
+        oldCount: item.oldCount + added.length,
+        newStart: start,
+        newCount: item.newCount + added.length,
+        lines: [...added, ...item.lines],
+      }
+    }
+    return {
+      ...item,
+      oldCount: item.oldCount + added.length,
+      newCount: item.newCount + added.length,
+      lines: [...item.lines, ...added],
+    }
+  })
+  return {
+    ...cur,
+    expandingKey: null,
+    fileTotalLines: totalLines > 0 ? totalLines : cur.fileTotalLines,
+    eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? eof : cur.eofReached,
+    hunkExpanded: {
+      ...cur.hunkExpanded,
+      [hunkIndex]: {
+        up: (cur.hunkExpanded?.[hunkIndex]?.up ?? 0) + (direction === 'up' ? added.length : 0),
+        down: (cur.hunkExpanded?.[hunkIndex]?.down ?? 0) + (direction === 'down' ? added.length : 0),
+        origOldStart: cur.hunkExpanded?.[hunkIndex]?.origOldStart ?? origOldStart,
+      },
+    },
+    diff: { ...cur.diff, hunks: nextHunks },
+  }
+}
+
+function applyCollapsedLines(cur: FileDiffState, hunkIndex: number, direction: 'up' | 'down'): FileDiffState {
+  const track = cur.hunkExpanded?.[hunkIndex]
+  if (!cur.diff || !track) return cur
+  const count = direction === 'up' ? track.up : track.down
+  if (count <= 0) return cur
+
+  const nextHunks = cur.diff.hunks.map((item, idx) => {
+    if (idx !== hunkIndex) return item
+    if (direction === 'up') {
+      return {
+        ...item,
+        oldStart: track.origOldStart,
+        oldCount: Math.max(0, item.oldCount - count),
+        newStart: item.newStart + count,
+        newCount: Math.max(0, item.newCount - count),
+        lines: item.lines.slice(count),
+      }
+    }
+    return {
+      ...item,
+      oldCount: Math.max(0, item.oldCount - count),
+      newCount: Math.max(0, item.newCount - count),
+      lines: item.lines.slice(0, item.lines.length - count),
+    }
+  })
+
+  return {
+    ...cur,
+    eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? false : cur.eofReached,
+    hunkExpanded: {
+      ...cur.hunkExpanded,
+      [hunkIndex]: {
+        ...track,
+        up: direction === 'up' ? 0 : track.up,
+        down: direction === 'down' ? 0 : track.down,
+      },
+    },
+    diff: { ...cur.diff, hunks: nextHunks },
+  }
+}
+
 export default function CommitDiffPane({ project, meta, commitHash }: CommitDiffPaneProps) {
   const [summary, setSummary] = useState<CommitSummaryResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -413,42 +558,9 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
       setFileStates((prev) => {
         const cur = prev[file.path]
         if (!cur?.diff) return prev
-        const nextHunks = cur.diff.hunks.map((item, idx) => {
-          if (idx !== hunkIndex) return item
-          if (direction === 'up') {
-            return {
-              ...item,
-              oldStart: Math.max(1, item.oldStart - added.length),
-              oldCount: item.oldCount + added.length,
-              newStart: start,
-              newCount: item.newCount + added.length,
-              lines: [...added, ...item.lines],
-            }
-          }
-          return {
-            ...item,
-            oldCount: item.oldCount + added.length,
-            newCount: item.newCount + added.length,
-            lines: [...item.lines, ...added],
-          }
-        })
         return {
           ...prev,
-          [file.path]: {
-            ...cur,
-            expandingKey: null,
-            fileTotalLines: res.totalLines > 0 ? res.totalLines : cur.fileTotalLines,
-            eofReached: direction === 'down' && hunkIndex === hunks.length - 1 ? res.eof : cur.eofReached,
-            hunkExpanded: {
-              ...cur.hunkExpanded,
-              [hunkIndex]: {
-                up: (cur.hunkExpanded?.[hunkIndex]?.up ?? 0) + (direction === 'up' ? added.length : 0),
-                down: (cur.hunkExpanded?.[hunkIndex]?.down ?? 0) + (direction === 'down' ? added.length : 0),
-                origOldStart: cur.hunkExpanded?.[hunkIndex]?.origOldStart ?? hunk.oldStart,
-              },
-            },
-            diff: { ...cur.diff, hunks: nextHunks },
-          },
+          [file.path]: applyExpandedLines(cur, hunkIndex, direction, start, hunk.oldStart, added, res.totalLines, res.eof),
         }
       })
     } catch (err) {
@@ -462,46 +574,10 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
   function collapseContext(file: CommitFileSummary, hunkIndex: number, direction: 'up' | 'down') {
     setFileStates((prev) => {
       const cur = prev[file.path]
-      const track = cur?.hunkExpanded?.[hunkIndex]
-      if (!cur?.diff || !track) return prev
-      const count = direction === 'up' ? track.up : track.down
-      if (count <= 0) return prev
-
-      const nextHunks = cur.diff.hunks.map((item, idx) => {
-        if (idx !== hunkIndex) return item
-        if (direction === 'up') {
-          return {
-            ...item,
-            oldStart: track.origOldStart,
-            oldCount: Math.max(0, item.oldCount - count),
-            newStart: item.newStart + count,
-            newCount: Math.max(0, item.newCount - count),
-            lines: item.lines.slice(count),
-          }
-        }
-        return {
-          ...item,
-          oldCount: Math.max(0, item.oldCount - count),
-          newCount: Math.max(0, item.newCount - count),
-          lines: item.lines.slice(0, item.lines.length - count),
-        }
-      })
-
+      if (!cur?.diff) return prev
       return {
         ...prev,
-        [file.path]: {
-          ...cur,
-          eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? false : cur.eofReached,
-          hunkExpanded: {
-            ...cur.hunkExpanded,
-            [hunkIndex]: {
-              ...track,
-              up: direction === 'up' ? 0 : track.up,
-              down: direction === 'down' ? 0 : track.down,
-            },
-          },
-          diff: { ...cur.diff, hunks: nextHunks },
-        },
+        [file.path]: applyCollapsedLines(cur, hunkIndex, direction),
       }
     })
   }
@@ -526,7 +602,7 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
                 <code>{summary.commit.hash}</code>
                 <span>共 {summary.totalFiles} 个改动文件</span>
               </div>
-              {summary.commit.message.includes('\n') ? <pre className="commit-detail-msg">{summary.commit.message}</pre> : null}
+              {summary.commit.message.includes('\n') ? <CommitDetailMessage key={commitHash} message={summary.commit.message} /> : null}
             </div>
 
             {summary.truncatedFiles ? (

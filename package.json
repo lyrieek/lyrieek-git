@@ -29,6 +29,7 @@
     "build-base": "node scripts/clean.mjs dist/client dist/vite.config.json && tsc -b && vite build",
     "build-win": "node scripts/clean.mjs dist/win && pnpm run build-base && node scripts/build-win.mjs",
     "start": "node dist/win/server.mjs",
+    "format": "oxfmt src",
     "lint": "oxfmt src --check && oxlint src",
     "prepublishOnly": "pnpm build-win"
   },

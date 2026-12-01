@@ -123,6 +123,10 @@ export function fetchFile(project: string, path: string): Promise<{ content: str
   return request<{ content: string }>(`/file${query({ project, path })}`)
 }
 
+export function deleteFile(project: string, path: string, kind?: string): Promise<{ path: string }> {
+  return request<{ path: string }>('/file/delete', { method: 'POST', body: JSON.stringify({ project, path, kind }) })
+}
+
 export function stagePaths(project: string, paths: string[]): Promise<unknown> {
   return request<unknown>('/stage/add', { method: 'POST', body: JSON.stringify({ project, paths }) })
 }

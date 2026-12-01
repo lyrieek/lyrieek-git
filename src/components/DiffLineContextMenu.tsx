@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as api from '../api'
 import type { ProjectMeta } from '../types'
+import { MenuIcon } from './ContextMenuIcons'
 
 export const MAX_COPY_LINE_CHARS = 100_000
 
@@ -13,6 +14,7 @@ export interface DiffContextTarget {
   truncated?: boolean
   refForWeb: string
   commitRef?: string
+  disableRemoteOpen?: boolean
 }
 
 interface DiffLineContextMenuProps {
@@ -124,7 +126,7 @@ export default function DiffLineContextMenu({ project, meta, target, onClose, on
   }
 
   function handleOpenRemote() {
-    if (!target || !meta?.remoteWeb) return
+    if (!target || !meta?.remoteWeb || target.disableRemoteOpen) return
     const url = buildRemoteUrl(meta, target.refForWeb, target.filePath, target.lineNumber)
     if (url) globalThis.open(url, '_blank', 'noopener,noreferrer')
     onClose()
@@ -146,16 +148,20 @@ export default function DiffLineContextMenu({ project, meta, target, onClose, on
   return (
     <div ref={menuRef} className="context-menu diff-context-menu" style={{ left, top }} role="menu">
       <button type="button" role="menuitem" onClick={handleCopyRef}>
+        <MenuIcon name="link" />
         复制引用{target.lineNumber ? ` (:${target.lineNumber})` : ''}
       </button>
       <button type="button" role="menuitem" onClick={handleCopyLine} disabled={isLineEmpty}>
+        <MenuIcon name="copy" />
         复制行
       </button>
-      <button type="button" role="menuitem" onClick={handleOpenRemote} disabled={!meta?.remoteWeb}>
+      <button type="button" role="menuitem" onClick={handleOpenRemote} disabled={!meta?.remoteWeb || Boolean(target.disableRemoteOpen)}>
+        <MenuIcon name="external" />
         {remoteLabel}
       </button>
       {isWindows ? (
         <button type="button" role="menuitem" onClick={handleOpenExplorer}>
+          <MenuIcon name="folder" />
           在 Explorer 中打开
         </button>
       ) : null}

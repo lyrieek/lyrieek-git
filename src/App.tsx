@@ -26,6 +26,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [stashPromptEntry, setStashPromptEntry] = useState<CommitEntry | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<FileChange | null>(null)
   const [switchError, setSwitchError] = useState<{ target: CommitEntry; actualOid: string; command: string } | null>(null)
   const { theme, toggleTheme } = useTheme()
   const { status, branches, log, commands, hidden, stashes, busy, error, setError, setBusy, refresh } = useRepoData(project)
@@ -165,6 +166,20 @@ function App() {
     run(() => api.hidePath(project, path))
   }
 
+  function confirmDeleteFile() {
+    const target = deleteTarget
+    if (!target) return
+    setDeleteTarget(null)
+    run(async () => {
+      await api.deleteFile(project, target.path, target.kind)
+      if (selected?.path === target.path) {
+        setSelected(null)
+        setDiff('')
+        setRaw(false)
+      }
+    })
+  }
+
   function unhidePath(path: string) {
     run(() => api.unhidePath(project, path))
   }
@@ -279,6 +294,7 @@ function App() {
           onStageAll={stageAll}
           onUndo={undoStage}
           onHide={hidePath}
+          onDeleteFile={setDeleteTarget}
           onSwitch={switchBranch}
           onCreate={createBranch}
           onDelete={deleteBranch}
@@ -350,6 +366,32 @@ function App() {
                   暂存 (Stash) 并切换
                 </button>
               ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <div className="modal-backdrop" onClick={() => setDeleteTarget(null)}>
+          <div className="modal-panel confirm-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="modal-head">
+              <span className="modal-title error-modal-title">确认删除文件</span>
+            </div>
+            <div className="confirm-modal-body">
+              <p>
+                确定要从工作区删除 <code>{deleteTarget.path}</code> 吗？
+              </p>
+              {deleteTarget.kind === 'untracked' || deleteTarget.kind === 'ignored' ? (
+                <p>该文件尚未纳入 Git 跟踪，删除后将无法通过 Git 恢复。</p>
+              ) : null}
+            </div>
+            <div className="confirm-modal-actions">
+              <button type="button" onClick={() => setDeleteTarget(null)}>
+                取消
+              </button>
+              <button type="button" className="danger-btn" onClick={confirmDeleteFile}>
+                确认删除
+              </button>
             </div>
           </div>
         </div>

@@ -32,6 +32,7 @@ interface SidebarProps {
   onStageAll: (paths: string[]) => void
   onUndo: () => void
   onHide: (path: string) => void
+  onDeleteFile: (change: FileChange) => void
   onSwitch: (name: string) => void
   onCreate: (name: string) => void
   onDelete: (name: string) => void
@@ -52,6 +53,50 @@ const SEARCH_PLACEHOLDERS: Record<Tab, string> = {
   branches: '搜索分支…',
   log: '搜索提交 (Hash / 信息 / 作者)…',
   commands: '搜索命令记录…',
+}
+
+const TAB_ITEMS: { id: Tab; label: string }[] = [
+  { id: 'changes', label: '改动' },
+  { id: 'branches', label: '分支' },
+  { id: 'log', label: '历史' },
+  { id: 'commands', label: '命令' },
+]
+
+function SidebarExtra({
+  stashes,
+  busy,
+  status,
+  onReset,
+  onStashPush,
+  onStashApply,
+  onStashPop,
+  onStashDrop,
+}: {
+  stashes: StashEntry[]
+  busy: boolean
+  status: RepoStatus | null
+  onReset: (mode: 'soft' | 'mixed' | 'hard', ref: string, force: boolean) => void
+  onStashPush: (message: string) => void
+  onStashApply: (ref: string) => void
+  onStashPop: (ref: string) => void
+  onStashDrop: (ref: string) => void
+}) {
+  return (
+    <div className="sidebar-extra">
+      <details className="fold">
+        <summary>
+          重置 <span className="fold-hint">Reset</span>
+        </summary>
+        <ResetBox busy={busy} status={status} onReset={onReset} />
+      </details>
+      <details className="fold">
+        <summary>
+          Stash <span className="fold-count">{stashes.length}</span>
+        </summary>
+        <StashPanel stashes={stashes} busy={busy} onPush={onStashPush} onApply={onStashApply} onPop={onStashPop} onDrop={onStashDrop} />
+      </details>
+    </div>
+  )
 }
 
 export default function Sidebar(props: SidebarProps) {
@@ -88,18 +133,11 @@ export default function Sidebar(props: SidebarProps) {
   return (
     <aside className="sidebar">
       <nav className="tabs">
-        <button type="button" className={tab === 'changes' ? 'tab active' : 'tab'} onClick={() => props.onTab('changes')}>
-          改动
-        </button>
-        <button type="button" className={tab === 'branches' ? 'tab active' : 'tab'} onClick={() => props.onTab('branches')}>
-          分支
-        </button>
-        <button type="button" className={tab === 'log' ? 'tab active' : 'tab'} onClick={() => props.onTab('log')}>
-          历史
-        </button>
-        <button type="button" className={tab === 'commands' ? 'tab active' : 'tab'} onClick={() => props.onTab('commands')}>
-          命令
-        </button>
+        {TAB_ITEMS.map((item) => (
+          <button key={item.id} type="button" className={tab === item.id ? 'tab active' : 'tab'} onClick={() => props.onTab(item.id)}>
+            {item.label}
+          </button>
+        ))}
       </nav>
 
       <div className="sidebar-search">
@@ -169,6 +207,7 @@ export default function Sidebar(props: SidebarProps) {
             onStageAll={props.onStageAll}
             onUndo={props.onUndo}
             onHide={props.onHide}
+            onDeleteFile={props.onDeleteFile}
           />
         ) : null}
         {tab === 'branches' ? (
@@ -199,27 +238,16 @@ export default function Sidebar(props: SidebarProps) {
       </div>
 
       {tab === 'changes' ? (
-        <div className="sidebar-extra">
-          <details className="fold">
-            <summary>
-              重置 <span className="fold-hint">Reset</span>
-            </summary>
-            <ResetBox busy={busy} status={status} onReset={props.onReset} />
-          </details>
-          <details className="fold">
-            <summary>
-              Stash <span className="fold-count">{stashes.length}</span>
-            </summary>
-            <StashPanel
-              stashes={stashes}
-              busy={busy}
-              onPush={props.onStashPush}
-              onApply={props.onStashApply}
-              onPop={props.onStashPop}
-              onDrop={props.onStashDrop}
-            />
-          </details>
-        </div>
+        <SidebarExtra
+          stashes={stashes}
+          busy={busy}
+          status={status}
+          onReset={props.onReset}
+          onStashPush={props.onStashPush}
+          onStashApply={props.onStashApply}
+          onStashPop={props.onStashPop}
+          onStashDrop={props.onStashDrop}
+        />
       ) : null}
 
       {tab === 'changes' ? (

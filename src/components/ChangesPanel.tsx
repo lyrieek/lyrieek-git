@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { MenuIcon } from './ContextMenuIcons'
 import Tooltip from './Tooltip'
 import type { FileChange, RepoStatus } from '../types'
 
@@ -12,6 +13,7 @@ interface ChangesPanelProps {
   onStageAll: (paths: string[]) => void
   onUndo: () => void
   onHide: (path: string) => void
+  onDeleteFile: (change: FileChange) => void
 }
 
 interface ContextMenuState {
@@ -82,6 +84,7 @@ export default function ChangesPanel({
   onStageAll,
   onUndo,
   onHide,
+  onDeleteFile,
 }: ChangesPanelProps) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -166,7 +169,15 @@ export default function ChangesPanel({
       {status && status.changes.length > 0 && filtered.length === 0 ? <p className="empty">无匹配改动</p> : null}
 
       {menu ? (
-        <div ref={menuRef} className="context-menu" style={{ left: menu.x, top: menu.y }} role="menu">
+        <div
+          ref={menuRef}
+          className="context-menu"
+          style={{
+            left: Math.min(menu.x, Math.max(8, globalThis.innerWidth - 180)),
+            top: Math.min(menu.y, Math.max(8, globalThis.innerHeight - 110)),
+          }}
+          role="menu"
+        >
           <button
             type="button"
             role="menuitem"
@@ -176,9 +187,23 @@ export default function ChangesPanel({
               setMenu(null)
             }}
           >
+            <MenuIcon name="eyeOff" />
             假定不变
           </button>
           {menu.change.kind === 'untracked' || menu.change.kind === 'ignored' ? <span className="context-hint">仅跟踪文件可用</span> : null}
+          <button
+            type="button"
+            role="menuitem"
+            className="danger"
+            disabled={busy || menu.change.kind === 'deleted'}
+            onClick={() => {
+              onDeleteFile(menu.change)
+              setMenu(null)
+            }}
+          >
+            <MenuIcon name="trash" />
+            删除
+          </button>
         </div>
       ) : null}
     </div>

@@ -14,7 +14,7 @@ interface DiffPaneProps {
 }
 
 interface RenderDiffRow {
-  kind: 'meta' | 'hunk' | 'add' | 'del' | 'context' | 'raw'
+  kind: 'meta' | 'hunk' | 'add' | 'del' | 'context'
   oldLine: number | null
   newLine: number | null
   sign: string
@@ -28,10 +28,10 @@ function parseDiffRows(diff: string, raw: boolean): RenderDiffRow[] {
   const lines = diff.split('\n')
   if (raw) {
     return lines.map((text, idx) => ({
-      kind: 'raw',
+      kind: 'add',
       oldLine: null,
       newLine: idx + 1,
-      sign: '',
+      sign: '+',
       text,
       selectable: true,
     }))
@@ -116,6 +116,7 @@ export default function DiffPane({ project, meta, refForWeb, file, diff, raw, lo
       lineNumber: row.newLine ?? row.oldLine,
       text: row.text,
       refForWeb,
+      disableRemoteOpen: raw,
     })
   }
 
@@ -144,7 +145,7 @@ export default function DiffPane({ project, meta, refForWeb, file, diff, raw, lo
                   <>
                     {raw ? null : <span className="diff-ln">{row.oldLine ?? ''}</span>}
                     <span className="diff-ln">{row.newLine ?? ''}</span>
-                    {raw ? null : <span className="diff-sign">{row.sign}</span>}
+                    <span className="diff-sign">{row.sign}</span>
                   </>
                 ) : null}
                 <DiffLineText text={row.text} />
