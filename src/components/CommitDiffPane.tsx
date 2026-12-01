@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import * as api from '../api'
 import type { CommitFileDiffResult, CommitFileSummary, CommitSummaryResult, ParsedDiffHunk, ParsedDiffLine, ProjectMeta } from '../types'
 import { messageOf } from '../use-repo-data'
@@ -422,20 +422,79 @@ function applyCollapsedLines(cur: FileDiffState, hunkIndex: number, direction: '
   }
 }
 
-export default function CommitDiffPane({ project, meta, commitHash }: CommitDiffPaneProps) {
+function CommitSummaryBody({
+  summary,
+  commitHash,
+  fileStates,
+  selectedLineKey,
+  onToggleFile,
+  onExpandContext,
+  onCollapseContext,
+  onSelectLine,
+  onContextMenuLine,
+}: {
+  summary: CommitSummaryResult
+  commitHash: string
+  fileStates: Record<string, FileDiffState>
+  selectedLineKey: string | null
+  onToggleFile: (file: CommitFileSummary) => void
+  onExpandContext: (file: CommitFileSummary, hunkIdx: number, dir: 'up' | 'down', step?: number) => void
+  onCollapseContext: (file: CommitFileSummary, hunkIdx: number, dir: 'up' | 'down') => void
+  onSelectLine: (key: string) => void
+  onContextMenuLine: (event: ReactMouseEvent<HTMLDivElement>, key: string, line: ParsedDiffLine, file: CommitFileSummary) => void
+}) {
+  return (
+    <>
+      <div className="commit-detail-meta">
+        <div>
+          <strong>{summary.commit.author}</strong> &lt;{summary.commit.email}&gt; · {summary.commit.date.slice(0, 19).replace('T', ' ')}
+        </div>
+        <div className="commit-detail-hash">
+          <code>{summary.commit.hash}</code>
+          <span>共 {summary.totalFiles} 个改动文件</span>
+        </div>
+        {summary.commit.message.includes('\n') ? <CommitDetailMessage key={commitHash} message={summary.commit.message} /> : null}
+      </div>
+
+      {summary.truncatedFiles ? (
+        <div className="commit-trunc-note">改动文件超过 100 个，当前仅展示前 100 个（共 {summary.totalFiles} 个）</div>
+      ) : null}
+
+      <div className="commit-files-list">
+        {summary.files.map((file) => {
+          const state = fileStates[file.path] ?? {
+            expanded: false,
+            loading: false,
+            error: null,
+            diff: null,
+            eofReached: false,
+            expandingKey: null,
+          }
+          return (
+            <CommitFileBlock
+              key={file.path}
+              commitHash={commitHash}
+              file={file}
+              state={state}
+              selectedLineKey={selectedLineKey}
+              onToggle={() => onToggleFile(file)}
+              onExpandContext={(hunkIdx, dir, step) => onExpandContext(file, hunkIdx, dir, step)}
+              onCollapseContext={(hunkIdx, dir) => onCollapseContext(file, hunkIdx, dir)}
+              onSelectLine={onSelectLine}
+              onContextMenuLine={(event, key, line) => onContextMenuLine(event, key, line, file)}
+            />
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+function useCommitDiffData(project: string, commitHash: string, onResetSelection: () => void) {
   const [summary, setSummary] = useState<CommitSummaryResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fileStates, setFileStates] = useState<Record<string, FileDiffState>>({})
-  const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null)
-  const [menuTarget, setMenuTarget] = useState<DiffContextTarget | null>(null)
-  const [toast, setToast] = useState<{ kind: 'notice' | 'warn'; text: string } | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = globalThis.setTimeout(() => setToast(null), 3500)
-    return () => globalThis.clearTimeout(timer)
-  }, [toast])
 
   useEffect(() => {
     if (!project || !commitHash) return
@@ -444,8 +503,7 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
     setError(null)
     setSummary(null)
     setFileStates({})
-    setSelectedLineKey(null)
-    setMenuTarget(null)
+    onResetSelection()
 
     api
       .fetchCommitSummary(project, commitHash)
@@ -495,7 +553,7 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
     return () => {
       cancelled = true
     }
-  }, [project, commitHash])
+  }, [project, commitHash, onResetSelection])
 
   function toggleFile(file: CommitFileSummary) {
     const current = fileStates[file.path]
@@ -525,6 +583,27 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
         })
     }
   }
+
+  return { summary, loading, error, fileStates, setFileStates, toggleFile }
+}
+
+export default function CommitDiffPane({ project, meta, commitHash }: CommitDiffPaneProps) {
+  const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null)
+  const [menuTarget, setMenuTarget] = useState<DiffContextTarget | null>(null)
+  const [toast, setToast] = useState<{ kind: 'notice' | 'warn'; text: string } | null>(null)
+
+  const resetSelection = useCallback(() => {
+    setSelectedLineKey(null)
+    setMenuTarget(null)
+  }, [])
+
+  const { summary, loading, error, fileStates, setFileStates, toggleFile } = useCommitDiffData(project, commitHash, resetSelection)
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = globalThis.setTimeout(() => setToast(null), 3500)
+    return () => globalThis.clearTimeout(timer)
+  }, [toast])
 
   async function expandContext(file: CommitFileSummary, hunkIndex: number, direction: 'up' | 'down', customStep?: number) {
     const state = fileStates[file.path]
@@ -593,62 +672,30 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
       <div className="diff-body commit-diff-body">
         {error ? <div className="picker-error">{error}</div> : null}
         {summary ? (
-          <>
-            <div className="commit-detail-meta">
-              <div>
-                <strong>{summary.commit.author}</strong> &lt;{summary.commit.email}&gt; · {summary.commit.date.slice(0, 19).replace('T', ' ')}
-              </div>
-              <div className="commit-detail-hash">
-                <code>{summary.commit.hash}</code>
-                <span>共 {summary.totalFiles} 个改动文件</span>
-              </div>
-              {summary.commit.message.includes('\n') ? <CommitDetailMessage key={commitHash} message={summary.commit.message} /> : null}
-            </div>
-
-            {summary.truncatedFiles ? (
-              <div className="commit-trunc-note">改动文件超过 100 个，当前仅展示前 100 个（共 {summary.totalFiles} 个）</div>
-            ) : null}
-
-            <div className="commit-files-list">
-              {summary.files.map((file) => {
-                const state = fileStates[file.path] ?? {
-                  expanded: false,
-                  loading: false,
-                  error: null,
-                  diff: null,
-                  eofReached: false,
-                  expandingKey: null,
-                }
-                return (
-                  <CommitFileBlock
-                    key={file.path}
-                    commitHash={commitHash}
-                    file={file}
-                    state={state}
-                    selectedLineKey={selectedLineKey}
-                    onToggle={() => toggleFile(file)}
-                    onExpandContext={(hunkIdx, dir, step) => expandContext(file, hunkIdx, dir, step)}
-                    onCollapseContext={(hunkIdx, dir) => collapseContext(file, hunkIdx, dir)}
-                    onSelectLine={setSelectedLineKey}
-                    onContextMenuLine={(event, key, line) => {
-                      event.preventDefault()
-                      setSelectedLineKey(key)
-                      setMenuTarget({
-                        x: event.clientX,
-                        y: event.clientY,
-                        filePath: file.path,
-                        lineNumber: line.newLine ?? line.oldLine,
-                        text: line.text,
-                        truncated: line.truncated,
-                        refForWeb: commitHash,
-                        commitRef: file.status === 'D' ? '' : commitHash,
-                      })
-                    }}
-                  />
-                )
-              })}
-            </div>
-          </>
+          <CommitSummaryBody
+            summary={summary}
+            commitHash={commitHash}
+            fileStates={fileStates}
+            selectedLineKey={selectedLineKey}
+            onToggleFile={toggleFile}
+            onExpandContext={expandContext}
+            onCollapseContext={collapseContext}
+            onSelectLine={setSelectedLineKey}
+            onContextMenuLine={(event, key, line, file) => {
+              event.preventDefault()
+              setSelectedLineKey(key)
+              setMenuTarget({
+                x: event.clientX,
+                y: event.clientY,
+                filePath: file.path,
+                lineNumber: line.newLine ?? line.oldLine,
+                text: line.text,
+                truncated: line.truncated,
+                refForWeb: commitHash,
+                commitRef: file.status === 'D' ? '' : commitHash,
+              })
+            }}
+          />
         ) : null}
       </div>
 
