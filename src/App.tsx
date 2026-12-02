@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import * as api from './api'
 import AppModals from './components/AppModals'
 import CommitDiffPane from './components/CommitDiffPane'
@@ -7,6 +7,7 @@ import ProjectPickerModal from './components/ProjectPickerModal'
 import Sidebar from './components/Sidebar'
 import Toolbar from './components/Toolbar'
 import type { CommitEntry, FileChange, Project, ProjectMeta, Tab } from './types'
+import { useAutoRefresh } from './use-auto-refresh'
 import { useCommitSwitch } from './use-commit-switch'
 import { messageOf, useRepoData } from './use-repo-data'
 import { useTheme } from './use-theme'
@@ -53,7 +54,7 @@ function App() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const { theme, toggleTheme } = useTheme()
   const [projectDraft, setProjectDraft] = useState('')
-  const { status, branches, log, commands, hidden, stashes, busy, error, setError, setBusy, refresh } = useRepoData(projectDraft)
+  const { status, branches, log, commands, hidden, stashes, busy, refreshing, error, setError, setBusy, refresh } = useRepoData(projectDraft)
   const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError)
 
   useEffect(() => {
@@ -72,6 +73,21 @@ function App() {
     setError,
     refresh,
   })
+
+  const { reloadDiff } = actions
+
+  const refreshAll = useCallback(
+    async (silent = false) => {
+      if (!project) return
+      const nextStatus = await refresh(project, { silent })
+      if (!nextStatus || !selected || selectedCommitHash) return
+      const nextChange = nextStatus.changes.find((change) => change.path === selected.path)
+      if (nextChange) await reloadDiff(nextChange, { silent })
+    },
+    [project, refresh, reloadDiff, selected, selectedCommitHash],
+  )
+
+  useAutoRefresh({ enabled: Boolean(project) && !busy && !refreshing && !pickerOpen, onRefresh: () => refreshAll(true) })
 
   useEffect(() => {
     if (!selected) return
@@ -107,11 +123,12 @@ function App() {
         branches={branches}
         hidden={hidden}
         busy={busy}
+        refreshing={refreshing}
         onProject={chooseProject}
         onOpenProjectPicker={() => setPickerOpen(true)}
         onSwitchBranch={actions.switchBranch}
         onRefresh={() => {
-          refresh(project)
+          refreshAll(false)
         }}
         onFetch={() => actions.remote('fetch')}
         onPull={() => actions.remote('pull')}

@@ -50,28 +50,38 @@ export function useWorkspaceActions({
     [project, refresh, setBusy, setError],
   )
 
+  const loadDiff = useCallback(
+    async (change: FileChange, options?: { silent?: boolean }) => {
+      const silent = options?.silent ?? false
+      if (!silent) setDiffLoading(true)
+      setError(null)
+      try {
+        if (change.kind === 'untracked') {
+          const result = await api.fetchFile(project, change.path)
+          setRaw(true)
+          setDiff(result.content)
+        } else {
+          const result = await api.fetchDiff(project, change.path, change.staged)
+          setRaw(false)
+          setDiff(result.diff)
+        }
+      } catch (err: unknown) {
+        if (!silent) {
+          setRaw(false)
+          setDiff('')
+        }
+        setError(messageOf(err))
+      } finally {
+        if (!silent) setDiffLoading(false)
+      }
+    },
+    [project, setDiff, setDiffLoading, setError, setRaw],
+  )
+
   function openDiff(change: FileChange) {
     setSelectedCommitHash('')
     setSelected(change)
-    setDiffLoading(true)
-    setError(null)
-    const load =
-      change.kind === 'untracked'
-        ? api.fetchFile(project, change.path).then((result) => {
-            setRaw(true)
-            setDiff(result.content)
-          })
-        : api.fetchDiff(project, change.path, change.staged).then((result) => {
-            setRaw(false)
-            setDiff(result.diff)
-          })
-    load
-      .catch((err: unknown) => {
-        setRaw(false)
-        setDiff('')
-        setError(messageOf(err))
-      })
-      .finally(() => setDiffLoading(false))
+    loadDiff(change)
   }
 
   function submitCommit() {
@@ -110,6 +120,7 @@ export function useWorkspaceActions({
     deleteTarget,
     setDeleteTarget,
     openDiff,
+    reloadDiff: loadDiff,
     toggleStage: (change: FileChange) =>
       run(() => (change.staged ? api.unstagePaths(project, [change.path]) : api.stagePaths(project, [change.path]))),
     stageAll: (paths: string[]) => {

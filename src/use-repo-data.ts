@@ -14,11 +14,14 @@ export function useRepoData(project: string) {
   const [hidden, setHidden] = useState<string[]>([])
   const [stashes, setStashes] = useState<StashEntry[]>([])
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async (name: string) => {
-    if (!name) return
-    setBusy(true)
+  const refresh = useCallback(async (name: string, options?: { silent?: boolean }) => {
+    if (!name) return null
+    const silent = options?.silent ?? false
+    setRefreshing(true)
+    if (!silent) setBusy(true)
     setError(null)
     try {
       const [nextStatus, nextBranches, nextLog, nextHidden, nextCommands, nextStashes] = await Promise.all([
@@ -40,7 +43,8 @@ export function useRepoData(project: string) {
       setError(messageOf(err))
       return null
     } finally {
-      setBusy(false)
+      setRefreshing(false)
+      if (!silent) setBusy(false)
     }
   }, [])
 
@@ -48,5 +52,5 @@ export function useRepoData(project: string) {
     if (project) refresh(project)
   }, [project, refresh])
 
-  return { status, branches, log, commands, hidden, stashes, busy, error, setError, setBusy, refresh }
+  return { status, branches, log, commands, hidden, stashes, busy, refreshing, error, setError, setBusy, refresh }
 }

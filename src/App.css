@@ -88,6 +88,32 @@ button:disabled {
   height: 16px;
 }
 
+.toolbar .refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.refresh-btn svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.refresh-btn.spinning svg {
+  animation: toolbar-spin 0.8s linear infinite;
+}
+
+@keyframes toolbar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .workspace {
   flex: 1;
   min-height: 0;

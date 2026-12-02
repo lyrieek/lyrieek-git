@@ -1,6 +1,7 @@
 import AssumeUnchanged from './AssumeUnchanged'
 import BranchChipPopover from './BranchChipPopover'
 import ProjectSelectPopover from './ProjectSelectPopover'
+import Tooltip from './Tooltip'
 import type { BranchInfo, Project, RepoStatus } from '../types'
 
 interface ToolbarProps {
@@ -10,6 +11,7 @@ interface ToolbarProps {
   branches: BranchInfo | null
   hidden: string[]
   busy: boolean
+  refreshing: boolean
   theme: 'light' | 'dark'
   onProject: (name: string) => void
   onOpenProjectPicker: () => void
@@ -45,6 +47,21 @@ function MoonIcon() {
   )
 }
 
+function RefreshIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 4v4.5h-4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export default function Toolbar({
   projects,
   project,
@@ -52,6 +69,7 @@ export default function Toolbar({
   branches,
   hidden,
   busy,
+  refreshing,
   theme,
   onProject,
   onOpenProjectPicker,
@@ -76,6 +94,17 @@ export default function Toolbar({
           ↑{status.ahead} ↓{status.behind}
         </span>
       ) : null}
+      <Tooltip item={{ title: '刷新' }} side="bottom">
+        <button
+          type="button"
+          className={refreshing ? 'refresh-btn spinning' : 'refresh-btn'}
+          onClick={onRefresh}
+          disabled={busy || refreshing || !project}
+          aria-label="刷新"
+        >
+          <RefreshIcon />
+        </button>
+      </Tooltip>
       <div className="spacer" />
       <AssumeUnchanged paths={hidden} busy={busy} onUnhide={onUnhide} />
       <button type="button" onClick={onFetch} disabled={busy || !project}>
@@ -86,9 +115,6 @@ export default function Toolbar({
       </button>
       <button type="button" onClick={onPush} disabled={busy || !project}>
         推送
-      </button>
-      <button type="button" onClick={onRefresh} disabled={busy}>
-        {busy ? '刷新中…' : '刷新'}
       </button>
       <button
         type="button"
