@@ -4,9 +4,12 @@ import type {
   CommitEntry,
   CommitFileDiffResult,
   CommitSummaryResult,
+  ConfigGroupsResult,
+  ConfigScope,
   ContextLinesResult,
   FsDirsResponse,
   FsRoot,
+  GitEnvResult,
   Project,
   ProjectMeta,
   RepoStatus,
@@ -197,4 +200,32 @@ export function stashAction(project: string, action: StashAction, payload: Recor
 
 export function fetchStashes(project: string): Promise<StashEntry[]> {
   return request<StashEntry[]>(`/stash${query({ project })}`)
+}
+
+export function fetchConfigGroups(project: string): Promise<ConfigGroupsResult> {
+  return request<ConfigGroupsResult>(`/config/groups${query({ project })}`)
+}
+
+export function openConfigInExplorer(project: string, scope: ConfigScope): Promise<{ path: string }> {
+  return request<{ path: string }>(`/config/explorer${query({ project, scope })}`)
+}
+
+export function setGitConfig(project: string, scope: ConfigScope, key: string, value: string): Promise<unknown> {
+  return request<unknown>('/config/set', { method: 'POST', body: JSON.stringify({ project, scope, key, value }) })
+}
+
+export function unsetGitConfig(project: string, scope: ConfigScope, key: string): Promise<unknown> {
+  return request<unknown>('/config/unset', { method: 'POST', body: JSON.stringify({ project, scope, key }) })
+}
+
+export function fetchGitEnv(project: string): Promise<GitEnvResult> {
+  return request<GitEnvResult>(`/config/env${query({ project })}`)
+}
+
+export function setGitEnv(key: string, value: string): Promise<unknown> {
+  return request<unknown>('/config/env/set', { method: 'POST', body: JSON.stringify({ key, value }) })
+}
+
+export function unsetGitEnv(key: string): Promise<unknown> {
+  return request<unknown>('/config/env/unset', { method: 'POST', body: JSON.stringify({ key }) })
 }

@@ -1,10 +1,12 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { execa } from 'execa'
 import type { FastifyInstance } from 'fastify'
 import { HttpError } from '../lib/errors.js'
 import { listDirs, listRoots, scanGitRepos } from '../lib/fs-browse.js'
 import { runGit } from '../lib/git.js'
+import { listGitEnvEntries } from '../lib/git-env.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { parseRemoteWebUrl } from '../lib/remote-web.js'
@@ -29,12 +31,32 @@ function uniqueProjectName(repoPath: string, usedNames: Set<string>): string {
 
 async function openInFileManager(target: string, selectFile = false): Promise<void> {
   if (process.platform === 'win32') {
-    const args = selectFile ? [`/select,${target}`] : [target]
-    await execa('explorer.exe', args, { reject: false, timeout: 5000 })
+    const exists = selectFile ? Boolean(await fs.stat(target).catch(() => null)) : false
+    const args = exists ? ['/select,', target] : [selectFile ? path.dirname(target) : target]
+    await execa('explorer.exe', args, { reject: false, timeout: 5000, windowsHide: false })
     return
   }
   const command = process.platform === 'darwin' ? 'open' : 'xdg-open'
-  await execa(command, [target], { reject: false, timeout: 5000 })
+  const dirTarget = selectFile ? path.dirname(target) : target
+  await execa(command, [dirTarget], { reject: false, timeout: 5000 })
+}
+
+function parseGitConfigOutput(stdout: string): Record<string, string> {
+  const data: Record<string, string> = {}
+  for (const line of stdout.split('\n')) {
+    if (!line) continue
+    const separator = line.indexOf('=')
+    if (separator === -1) continue
+    data[line.slice(0, separator)] = line.slice(separator + 1)
+  }
+  return data
+}
+
+async function resolveConfigFilePath(base: string, scope: 'local' | 'global'): Promise<string> {
+  if (scope === 'global') return path.join(os.homedir(), '.gitconfig')
+  const res = await runGit(['rev-parse', '--git-path', 'config'], { cwd: base, allowFailure: true })
+  const raw = res.exitCode === 0 ? res.stdout.trim() : ''
+  return raw ? path.resolve(base, raw) : path.join(base, '.git', 'config')
 }
 
 function registerProjectCrudRoutes(server: FastifyInstance) {
@@ -285,24 +307,151 @@ function registerProjectManageRoutes(server: FastifyInstance) {
     return ok({ projectPath: base, platform: process.platform, remoteWeb })
   })
 
-  server.get<{ Querystring: { project?: string; global?: string } }>('/api/config', async (request) => {
+  server.get<{ Querystring: { project?: string; global?: string; scope?: string } }>('/api/config', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     const args = ['config', '-l']
-    if (request.query.global) args.push('--global')
-    const result = await runGit(args, { cwd: base })
-    const data: Record<string, string> = {}
-    for (const line of result.stdout.split('\n')) {
-      if (!line) continue
-      const separator = line.indexOf('=')
-      if (separator === -1) continue
-      data[line.slice(0, separator)] = line.slice(separator + 1)
-    }
-    return ok(data)
+    if (request.query.scope === 'local') args.push('--local')
+    else if (request.query.scope === 'global' || request.query.global) args.push('--global')
+    const result = await runGit(args, { cwd: base, allowFailure: true })
+    return ok(result.exitCode === 0 ? parseGitConfigOutput(result.stdout) : {})
   })
+
+  server.get<{ Querystring: { project?: string } }>('/api/config/groups', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const [localRes, globalRes, localPath, globalPath] = await Promise.all([
+      runGit(['config', '-l', '--local'], { cwd: base, allowFailure: true }),
+      runGit(['config', '-l', '--global'], { cwd: base, allowFailure: true }),
+      resolveConfigFilePath(base, 'local'),
+      resolveConfigFilePath(base, 'global'),
+    ])
+    return ok({
+      platform: process.platform,
+      local: {
+        path: localPath,
+        entries: localRes.exitCode === 0 ? parseGitConfigOutput(localRes.stdout) : {},
+      },
+      global: {
+        path: globalPath,
+        entries: globalRes.exitCode === 0 ? parseGitConfigOutput(globalRes.stdout) : {},
+      },
+    })
+  })
+
+  server.get<{ Querystring: { project?: string; scope?: string } }>('/api/config/explorer', async (request) => {
+    const scope = request.query.scope === 'global' ? 'global' : 'local'
+    const base = resolveProject(request.query.project).projectPath
+    const target = await resolveConfigFilePath(base, scope)
+    await openInFileManager(target, true)
+    return ok({ path: target })
+  })
+
+  server.post<{ Body: { project?: string; scope: 'local' | 'global'; key: string; value: string } }>(
+    '/api/config/set',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            scope: { type: 'string', enum: ['local', 'global'] },
+            key: { type: 'string', minLength: 1 },
+            value: { type: 'string' },
+          },
+          required: ['scope', 'key', 'value'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const key = request.body.key.trim()
+      if (!key) throw new HttpError(400, 'Config key is required')
+      await runGit(['config', `--${request.body.scope}`, key, request.body.value], { cwd: base })
+      return ok({ scope: request.body.scope, key, value: request.body.value })
+    },
+  )
+
+  server.post<{ Body: { project?: string; scope: 'local' | 'global'; key: string } }>(
+    '/api/config/unset',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            scope: { type: 'string', enum: ['local', 'global'] },
+            key: { type: 'string', minLength: 1 },
+          },
+          required: ['scope', 'key'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const key = request.body.key.trim()
+      if (!key) throw new HttpError(400, 'Config key is required')
+      await runGit(['config', `--${request.body.scope}`, '--unset', key], { cwd: base })
+      return ok({ scope: request.body.scope, key })
+    },
+  )
+}
+
+function registerConfigEnvRoutes(server: FastifyInstance) {
+  server.get<{ Querystring: { project?: string } }>('/api/config/env', (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok({ items: listGitEnvEntries(base) })
+  })
+
+  server.post<{ Body: { key: string; value: string } }>(
+    '/api/config/env/set',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            key: { type: 'string', minLength: 1 },
+            value: { type: 'string' },
+          },
+          required: ['key', 'value'],
+          additionalProperties: false,
+        },
+      },
+    },
+    (request) => {
+      const key = request.body.key.trim()
+      if (!/^[A-Z0-9_]+$/iu.test(key)) throw new HttpError(400, 'Invalid environment variable name')
+      process.env[key] = request.body.value
+      return ok({ key, value: request.body.value })
+    },
+  )
+
+  server.post<{ Body: { key: string } }>(
+    '/api/config/env/unset',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            key: { type: 'string', minLength: 1 },
+          },
+          required: ['key'],
+          additionalProperties: false,
+        },
+      },
+    },
+    (request) => {
+      const key = request.body.key.trim()
+      if (!/^[A-Z0-9_]+$/iu.test(key)) throw new HttpError(400, 'Invalid environment variable name')
+      Reflect.deleteProperty(process.env, key)
+      return ok({ key })
+    },
+  )
 }
 
 export function registerProjectRoutes(server: FastifyInstance) {
   registerProjectCrudRoutes(server)
   registerProjectFsRoutes(server)
   registerProjectManageRoutes(server)
+  registerConfigEnvRoutes(server)
 }

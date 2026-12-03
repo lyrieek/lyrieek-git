@@ -149,4 +149,30 @@ export interface ProjectMeta {
   remoteWeb: RemoteWebInfo | null
 }
 
+export type ConfigScope = 'local' | 'global'
+
+export interface ConfigGroup {
+  path: string
+  entries: Record<string, string>
+}
+
+export interface ConfigGroupsResult {
+  platform: string
+  local: ConfigGroup
+  global: ConfigGroup
+}
+
+export interface GitEnvEntry {
+  key: string
+  value: string
+  defaultValue: string
+  isSet: boolean
+  singleUse?: boolean
+  description: string
+}
+
+export interface GitEnvResult {
+  items: GitEnvEntry[]
+}
+
 export type Tab = 'changes' | 'branches' | 'log' | 'commands'

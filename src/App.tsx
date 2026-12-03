@@ -4,6 +4,7 @@ import AppModals from './components/AppModals'
 import CommitDiffPane from './components/CommitDiffPane'
 import DiffPane from './components/DiffPane'
 import ProjectPickerModal from './components/ProjectPickerModal'
+import SettingsModal from './components/SettingsModal'
 import Sidebar from './components/Sidebar'
 import Toolbar from './components/Toolbar'
 import type { CommitEntry, FileChange, Project, ProjectMeta, Tab } from './types'
@@ -52,6 +53,7 @@ function App() {
   const [diffLoading, setDiffLoading] = useState(false)
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const { theme, toggleTheme } = useTheme()
   const [projectDraft, setProjectDraft] = useState('')
   const { status, branches, log, commands, hidden, stashes, busy, refreshing, error, setError, setBusy, refresh } = useRepoData(projectDraft)
@@ -87,7 +89,7 @@ function App() {
     [project, refresh, reloadDiff, selected, selectedCommitHash],
   )
 
-  useAutoRefresh({ enabled: Boolean(project) && !busy && !refreshing && !pickerOpen, onRefresh: () => refreshAll(true) })
+  useAutoRefresh({ enabled: Boolean(project) && !busy && !refreshing && !pickerOpen && !settingsOpen, onRefresh: () => refreshAll(true) })
 
   useEffect(() => {
     if (!selected) return
@@ -134,6 +136,7 @@ function App() {
         onPull={() => actions.remote('pull')}
         onPush={() => actions.remote('push')}
         onUnhide={actions.unhidePath}
+        onOpenSettings={() => setSettingsOpen(true)}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
@@ -211,6 +214,8 @@ function App() {
           if (nextActive) chooseProject(nextActive)
         }}
       />
+
+      <SettingsModal open={settingsOpen} project={project} platform={projectMeta?.platform} onClose={() => setSettingsOpen(false)} />
 
       <AppModals
         stashPromptEntry={commitSwitch.stashPromptEntry}

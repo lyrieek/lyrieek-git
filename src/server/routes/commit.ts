@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { getCommitFileDiff, getCommitSummary, getFileContextLines } from '../lib/commit-diff.js'
 import { HttpError } from '../lib/errors.js'
 import { runGit } from '../lib/git.js'
+import { clearSingleUseGitEnv } from '../lib/git-env.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { assertRef } from '../lib/refs.js'
@@ -44,6 +45,7 @@ export function registerCommitRoutes(server: FastifyInstance) {
       const env = date ? { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : process.env
 
       const result = await runGit(args, { cwd: base, input: message, env, timeout: COMMIT_TIMEOUT })
+      clearSingleUseGitEnv()
       return ok({ stdout: result.stdout })
     },
   )
