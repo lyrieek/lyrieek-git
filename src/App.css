@@ -17,9 +17,15 @@
 }
 
 .brand {
-  font-weight: 600;
-  color: var(--text-h);
-  letter-spacing: 0.3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand img {
+  width: 28px;
+  height: 28px;
+  display: block;
 }
 
 .field {
@@ -418,6 +424,82 @@ button:disabled {
   background: var(--accent-bg);
   color: var(--accent);
   font-weight: 600;
+}
+
+.popover.sidebar-filter-popover .popover-head {
+  align-items: center;
+}
+
+.popover .checkbox-list input[type='checkbox'] {
+  width: auto;
+  padding: 0;
+  margin: 0;
+  flex: none;
+}
+
+.checkbox-list-option {
+  gap: 8px;
+}
+
+.checkbox-list-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.checkbox-list-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.extension-checkbox-list .checkbox-list-label {
+  font-family: var(--mono);
+}
+
+.checkbox-list-count {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.popover.history-filter-popover {
+  width: max-content;
+  max-width: min(92vw, 860px);
+  padding: 10px;
+}
+
+.history-filter-cards {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.sidebar-filter-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.author-filter-card {
+  width: 200px;
+  flex: none;
+}
+
+.date-filter-card {
+  flex: 1;
+  min-width: 190px;
+}
+
+.popover.history-filter-popover.has-timeline .date-filter-card {
+  min-width: 280px;
+  max-width: 620px;
 }
 
 .panel-scroll {

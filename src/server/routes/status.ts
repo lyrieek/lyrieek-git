@@ -62,6 +62,48 @@ export function registerStatusRoutes(server: FastifyInstance) {
     return ok({ path: path.relative(base, absolute), size: stat.size, content: buffer.toString('utf8') })
   })
 
+  server.get<{ Querystring: { project?: string; path: string; start?: string; end?: string; maxChars?: string } }>(
+    '/api/diff/file-lines',
+    async (request) => {
+      const base = resolveProject(request.query.project).projectPath
+      if (!request.query.path) throw new HttpError(400, 'path is required')
+      const absolute = resolveSafe(base, request.query.path)
+      const startRaw = request.query.start ? Math.trunc(Number(request.query.start)) : 1
+      const start = Math.max(startRaw || 1, 1)
+      const defaultEnd = start + 9
+      const endRaw = request.query.end ? Math.trunc(Number(request.query.end)) : defaultEnd
+      const end = Math.max(endRaw || defaultEnd, start)
+      const charsRaw = request.query.maxChars ? Math.trunc(Number(request.query.maxChars)) : 500
+      const maxChars = Math.min(Math.max(charsRaw || 500, 100), 100_005)
+
+      const buffer = await fs.readFile(absolute).catch(() => null)
+      if (!buffer || buffer.includes(0)) {
+        return ok({ lines: [], totalLines: 0, eof: true })
+      }
+      const allLines = buffer.toString('utf8').split('\n')
+      if (allLines.length > 0 && allLines.at(-1) === '') {
+        allLines.pop()
+      }
+      const safeStart = Math.max(1, start)
+      const safeEnd = Math.min(allLines.length, end)
+      const lines = []
+      for (let lineNo = safeStart; lineNo <= safeEnd; lineNo++) {
+        const raw = (allLines[lineNo - 1] ?? '').replace(/\r$/u, '')
+        const truncated = raw.length > maxChars
+        lines.push({
+          lineNumber: lineNo,
+          text: truncated ? raw.slice(0, maxChars) : raw,
+          truncated,
+        })
+      }
+      return ok({
+        lines,
+        totalLines: allLines.length,
+        eof: safeEnd >= allLines.length,
+      })
+    },
+  )
+
   server.post<{ Body: { project?: string; path: string; kind?: string } }>(
     '/api/file/delete',
     {

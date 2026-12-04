@@ -10,6 +10,7 @@ import type {
   FsDirsResponse,
   FsRoot,
   GitEnvResult,
+  LogFilterSummary,
   Project,
   ProjectMeta,
   RepoStatus,
@@ -85,8 +86,31 @@ export function fetchBranches(project: string): Promise<BranchInfo> {
   return request<BranchInfo>(`/branch${query({ project })}`)
 }
 
-export function fetchLog(project: string, size = 40): Promise<CommitEntry[]> {
-  return request<CommitEntry[]>(`/log${query({ project, size: String(size) })}`)
+export interface FetchLogOptions {
+  size?: number
+  skip?: number
+  since?: string
+  until?: string
+  authors?: string[]
+  topAuthors?: string[]
+}
+
+export function fetchLog(project: string, sizeOrOptions: number | FetchLogOptions = 40): Promise<CommitEntry[]> {
+  const opts = typeof sizeOrOptions === 'number' ? { size: sizeOrOptions } : sizeOrOptions
+  const params: Record<string, string> = {
+    project,
+    size: String(opts.size ?? 40),
+  }
+  if (opts.skip) params.skip = String(opts.skip)
+  if (opts.since) params.since = opts.since
+  if (opts.until) params.until = opts.until
+  if (opts.authors && opts.authors.length > 0) params.authors = JSON.stringify(opts.authors)
+  if (opts.topAuthors && opts.topAuthors.length > 0) params.topAuthors = JSON.stringify(opts.topAuthors)
+  return request<CommitEntry[]>(`/log${query(params)}`)
+}
+
+export function fetchLogFilters(project: string): Promise<LogFilterSummary> {
+  return request<LogFilterSummary>(`/log/filters${query({ project })}`)
 }
 
 export function fetchCommitSummary(project: string, ref: string): Promise<CommitSummaryResult> {
@@ -107,6 +131,12 @@ export function fetchCommitFileLines(
 ): Promise<ContextLinesResult> {
   return request<ContextLinesResult>(
     `/commit/file-lines${query({ project, ref, path, start: String(start), end: String(end), maxChars: maxChars ? String(maxChars) : '' })}`,
+  )
+}
+
+export function fetchWorkingFileLines(project: string, path: string, start: number, end: number, maxChars?: number): Promise<ContextLinesResult> {
+  return request<ContextLinesResult>(
+    `/diff/file-lines${query({ project, path, start: String(start), end: String(end), maxChars: maxChars ? String(maxChars) : '' })}`,
   )
 }
 

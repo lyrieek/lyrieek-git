@@ -67,6 +67,22 @@ export interface CommitEntry {
   refs: string
 }
 
+export interface LogFilterItem {
+  key: string
+  label: string
+  count: number
+  title?: string
+}
+
+export interface LogFilterSummary {
+  total: number
+  allToday: boolean
+  authors: LogFilterItem[]
+  topAuthors: string[]
+  years: number[]
+  quarterCounts: Record<string, number>
+}
+
 export interface CommandLogEntry {
   time: string
   command: string

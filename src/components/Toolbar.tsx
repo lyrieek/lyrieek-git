@@ -101,7 +101,11 @@ export default function Toolbar({
 }: ToolbarProps) {
   return (
     <header className="toolbar">
-      <div className="brand">lyrieek-git</div>
+      <Tooltip item={{ title: 'Lyrieek-git' }} side="bottom">
+        <div className="brand">
+          <img src="/favicon.svg" alt="Lyrieek-git" />
+        </div>
+      </Tooltip>
       <ProjectSelectPopover projects={projects} project={project} onProject={onProject} />
       <button type="button" onClick={onOpenProjectPicker} disabled={busy} title="选择目录扫描导入或管理项目">
         选择项目…

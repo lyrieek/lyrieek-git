@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import * as api from '../api'
-import type { CommitFileDiffResult, CommitFileSummary, CommitSummaryResult, ParsedDiffHunk, ParsedDiffLine, ProjectMeta } from '../types'
+import type { CommitFileDiffResult, CommitFileSummary, CommitSummaryResult, ParsedDiffLine, ProjectMeta } from '../types'
 import { messageOf } from '../use-repo-data'
 import DiffLineContextMenu, { type DiffContextTarget } from './DiffLineContextMenu'
 import DiffLineText from './DiffLineText'
+import {
+  CONTEXT_STEP,
+  HunkBottomBar,
+  HunkTopBar,
+  applyCollapsedToHunks,
+  applyExpandedToHunks,
+  computeHunkMeta,
+  hunkRangeBottom,
+  hunkRangeTop,
+  type HunkExpandState,
+} from './DiffHunkExpand'
 
 interface CommitDiffPaneProps {
   project: string
@@ -11,61 +22,14 @@ interface CommitDiffPaneProps {
   commitHash: string
 }
 
-interface HunkExpandTrack {
-  up: number
-  down: number
-  origOldStart: number
-}
-
-interface FileDiffState {
+interface FileDiffState extends HunkExpandState {
   expanded: boolean
   loading: boolean
   error: string | null
   diff: CommitFileDiffResult | null
-  fileTotalLines?: number
-  eofReached: boolean
-  expandingKey: string | null
-  hunkExpanded?: Record<number, HunkExpandTrack>
 }
 
 const AUTO_EXPAND_COUNT = 10
-const CONTEXT_STEP = 10
-
-function hunkRangeTop(hunk: ParsedDiffHunk): number {
-  return hunk.newStart
-}
-
-function hunkRangeBottom(hunk: ParsedDiffHunk): number {
-  return hunk.newStart + Math.max(hunk.newCount, 0) - 1
-}
-
-function computeHunkMeta(hunks: ParsedDiffHunk[], hunkIdx: number, state: FileDiffState, canExpandLines: boolean) {
-  const hunk = hunks[hunkIdx]
-  const prevBottom = hunkIdx > 0 ? hunkRangeBottom(hunks[hunkIdx - 1]) : 0
-  const topLine = hunkRangeTop(hunk)
-  const bottomLine = hunkRangeBottom(hunk)
-  const isLastHunk = hunkIdx === hunks.length - 1
-  const nextTop = isLastHunk ? Number.POSITIVE_INFINITY : hunkRangeTop(hunks[hunkIdx + 1])
-  const gapAbove = topLine - prevBottom - 1
-  let gapBelow: number | null = null
-  if (!isLastHunk) gapBelow = nextTop - bottomLine - 1
-  else if (typeof state.fileTotalLines === 'number') gapBelow = Math.max(0, state.fileTotalLines - bottomLine)
-
-  const isMiddleMergeAbove = hunkIdx > 0 && gapAbove > 0 && gapAbove < CONTEXT_STEP * 2
-  const isMiddleMergeBelow = !isLastHunk && gapBelow !== null && gapBelow > 0 && gapBelow < CONTEXT_STEP * 2
-  const canUp = canExpandLines && gapAbove > 0 && !isMiddleMergeAbove
-  const canDown =
-    canExpandLines && !isMiddleMergeBelow && (isLastHunk ? !state.eofReached && (gapBelow === null || gapBelow > 0) : (gapBelow ?? 0) > 0)
-
-  return {
-    gapAbove,
-    isMiddleMergeAbove,
-    canUp,
-    canDown,
-    upStep: Math.min(CONTEXT_STEP, gapAbove),
-    downStep: gapBelow === null ? CONTEXT_STEP : Math.min(CONTEXT_STEP, gapBelow),
-  }
-}
 
 const COMMIT_MSG_COLLAPSED_LINES = 2
 const COMMIT_MSG_DEFAULT_LINES = 20
@@ -119,111 +83,6 @@ function CommitDetailMessage({ message }: { message: string }) {
             </button>
           ) : null}
         </div>
-      ) : null}
-    </div>
-  )
-}
-
-function HunkTopBar({
-  hunkIdx,
-  state,
-  meta,
-  expandedUp,
-  onExpandContext,
-  onCollapseContext,
-}: {
-  hunkIdx: number
-  state: FileDiffState
-  meta: ReturnType<typeof computeHunkMeta>
-  expandedUp: number
-  onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
-  onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
-}) {
-  if (!meta.isMiddleMergeAbove && !meta.canUp && expandedUp <= 0) return null
-  const middleBusy = hunkIdx > 0 && state.expandingKey === `${hunkIdx - 1}-down`
-  const upBusy = state.expandingKey === `${hunkIdx}-up`
-  const busy = Boolean(state.expandingKey)
-
-  return (
-    <div className="context-expand-row">
-      {meta.isMiddleMergeAbove ? (
-        <button
-          type="button"
-          className="context-expand-btn"
-          disabled={busy}
-          onClick={() => onExpandContext(hunkIdx - 1, 'down', meta.gapAbove)}
-          title={`展开中间剩余 ${meta.gapAbove} 行上下文`}
-        >
-          {middleBusy ? '展开中…' : `↕ 展开中间 ${meta.gapAbove} 行`}
-        </button>
-      ) : meta.canUp ? (
-        <button
-          type="button"
-          className="context-expand-btn"
-          disabled={busy}
-          onClick={() => onExpandContext(hunkIdx, 'up', meta.upStep)}
-          title={`向上展开 ${meta.upStep} 行上下文`}
-        >
-          {upBusy ? '展开中…' : `↑ 向上展开 ${meta.upStep} 行`}
-        </button>
-      ) : null}
-      {expandedUp > 0 ? (
-        <button
-          type="button"
-          className="context-collapse-btn"
-          disabled={busy}
-          onClick={() => onCollapseContext(hunkIdx, 'up')}
-          title={`收起向上展开的 ${expandedUp} 行`}
-        >
-          ↓ 收起 ({expandedUp})
-        </button>
-      ) : null}
-    </div>
-  )
-}
-
-function HunkBottomBar({
-  hunkIdx,
-  state,
-  meta,
-  expandedDown,
-  onExpandContext,
-  onCollapseContext,
-}: {
-  hunkIdx: number
-  state: FileDiffState
-  meta: ReturnType<typeof computeHunkMeta>
-  expandedDown: number
-  onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
-  onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
-}) {
-  if (!meta.canDown && expandedDown <= 0) return null
-  const downBusy = state.expandingKey === `${hunkIdx}-down`
-  const busy = Boolean(state.expandingKey)
-
-  return (
-    <div className="context-expand-row">
-      {meta.canDown ? (
-        <button
-          type="button"
-          className="context-expand-btn"
-          disabled={busy}
-          onClick={() => onExpandContext(hunkIdx, 'down', meta.downStep)}
-          title={`向下展开 ${meta.downStep} 行上下文`}
-        >
-          {downBusy ? '展开中…' : `↓ 向下展开 ${meta.downStep} 行`}
-        </button>
-      ) : null}
-      {expandedDown > 0 ? (
-        <button
-          type="button"
-          className="context-collapse-btn"
-          disabled={busy}
-          onClick={() => onCollapseContext(hunkIdx, 'down')}
-          title={`收起向下展开的 ${expandedDown} 行`}
-        >
-          ↑ 收起 ({expandedDown})
-        </button>
       ) : null}
     </div>
   )
@@ -287,7 +146,7 @@ function CommitFileBlock({
                   <div key={`${commitHash}-${file.path}-${hunkIdx}`} className="commit-hunk">
                     <HunkTopBar
                       hunkIdx={hunkIdx}
-                      state={state}
+                      expandingKey={state.expandingKey}
                       meta={hunkMeta}
                       expandedUp={expandedUp}
                       onExpandContext={onExpandContext}
@@ -316,7 +175,7 @@ function CommitFileBlock({
                     </pre>
                     <HunkBottomBar
                       hunkIdx={hunkIdx}
-                      state={state}
+                      expandingKey={state.expandingKey}
                       meta={hunkMeta}
                       expandedDown={expandedDown}
                       onExpandContext={onExpandContext}
@@ -345,80 +204,20 @@ function applyExpandedLines(
   eof: boolean,
 ): FileDiffState {
   if (!cur.diff) return cur
-  const nextHunks = cur.diff.hunks.map((item, idx) => {
-    if (idx !== hunkIndex) return item
-    if (direction === 'up') {
-      return {
-        ...item,
-        oldStart: Math.max(1, item.oldStart - added.length),
-        oldCount: item.oldCount + added.length,
-        newStart: start,
-        newCount: item.newCount + added.length,
-        lines: [...added, ...item.lines],
-      }
-    }
-    return {
-      ...item,
-      oldCount: item.oldCount + added.length,
-      newCount: item.newCount + added.length,
-      lines: [...item.lines, ...added],
-    }
-  })
+  const result = applyExpandedToHunks(cur, cur.diff.hunks, hunkIndex, direction, start, origOldStart, added, totalLines, eof)
   return {
-    ...cur,
-    expandingKey: null,
-    fileTotalLines: totalLines > 0 ? totalLines : cur.fileTotalLines,
-    eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? eof : cur.eofReached,
-    hunkExpanded: {
-      ...cur.hunkExpanded,
-      [hunkIndex]: {
-        up: (cur.hunkExpanded?.[hunkIndex]?.up ?? 0) + (direction === 'up' ? added.length : 0),
-        down: (cur.hunkExpanded?.[hunkIndex]?.down ?? 0) + (direction === 'down' ? added.length : 0),
-        origOldStart: cur.hunkExpanded?.[hunkIndex]?.origOldStart ?? origOldStart,
-      },
-    },
-    diff: { ...cur.diff, hunks: nextHunks },
+    ...result.state,
+    diff: { ...cur.diff, hunks: result.hunks },
   }
 }
 
 function applyCollapsedLines(cur: FileDiffState, hunkIndex: number, direction: 'up' | 'down'): FileDiffState {
-  const track = cur.hunkExpanded?.[hunkIndex]
-  if (!cur.diff || !track) return cur
-  const count = direction === 'up' ? track.up : track.down
-  if (count <= 0) return cur
-
-  const nextHunks = cur.diff.hunks.map((item, idx) => {
-    if (idx !== hunkIndex) return item
-    if (direction === 'up') {
-      return {
-        ...item,
-        oldStart: track.origOldStart,
-        oldCount: Math.max(0, item.oldCount - count),
-        newStart: item.newStart + count,
-        newCount: Math.max(0, item.newCount - count),
-        lines: item.lines.slice(count),
-      }
-    }
-    return {
-      ...item,
-      oldCount: Math.max(0, item.oldCount - count),
-      newCount: Math.max(0, item.newCount - count),
-      lines: item.lines.slice(0, item.lines.length - count),
-    }
-  })
-
+  if (!cur.diff) return cur
+  const result = applyCollapsedToHunks(cur, cur.diff.hunks, hunkIndex, direction)
+  if (!result) return cur
   return {
-    ...cur,
-    eofReached: direction === 'down' && hunkIndex === cur.diff.hunks.length - 1 ? false : cur.eofReached,
-    hunkExpanded: {
-      ...cur.hunkExpanded,
-      [hunkIndex]: {
-        ...track,
-        up: direction === 'up' ? 0 : track.up,
-        down: direction === 'down' ? 0 : track.down,
-      },
-    },
-    diff: { ...cur.diff, hunks: nextHunks },
+    ...result.state,
+    diff: { ...cur.diff, hunks: result.hunks },
   }
 }
 

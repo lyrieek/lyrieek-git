@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import * as api from '../api'
 import BranchPanel from './BranchPanel'
-import ChangesPanel from './ChangesPanel'
+import ChangesPanel, { buildExtensionFilter } from './ChangesPanel'
 import CommandLogPanel, { type CommandTimeFilter } from './CommandLogPanel'
 import CommitBox from './CommitBox'
 import LogPanel, { type HistoryFilter } from './LogPanel'
 import ResetBox from './ResetBox'
 import SidebarFilterPopover from './SidebarFilterPopover'
 import StashPanel from './StashPanel'
-import type { BranchInfo, CommandLogEntry, CommitEntry, FileChange, ProjectMeta, RepoStatus, StashEntry, Tab } from '../types'
+import type { BranchInfo, CommandLogEntry, CommitEntry, FileChange, LogFilterSummary, ProjectMeta, RepoStatus, StashEntry, Tab } from '../types'
 
 interface SidebarProps {
+  project: string
   tab: Tab
   status: RepoStatus | null
   branches: BranchInfo | null
@@ -99,17 +101,118 @@ function SidebarExtra({
   )
 }
 
+function buildTimeBounds(filter: HistoryFilter | null): { since?: string; until?: string } {
+  if (!filter) return {}
+  if (filter.kind === 'time') {
+    const now = Date.now()
+    if (filter.value === '3m') return { since: new Date(now - 3 * 60_000).toISOString() }
+    if (filter.value === '3m-30m') {
+      return {
+        since: new Date(now - 30 * 60_000).toISOString(),
+        until: new Date(now - 3 * 60_000).toISOString(),
+      }
+    }
+    return { until: new Date(now - 30 * 60_000).toISOString() }
+  }
+  const startMonth = (filter.quarter - 1) * 3
+  return {
+    since: new Date(filter.year, startMonth, 1, 0, 0, 0, 0).toISOString(),
+    until: new Date(filter.year, startMonth + 3, 0, 23, 59, 59, 999).toISOString(),
+  }
+}
+
 export default function Sidebar(props: SidebarProps) {
-  const { tab, status, branches, log, commands, stashes, meta, selectedPath, selectedCommitHash, busy, message, signOff, gpg, force } = props
+  const { project, tab, status, branches, log, commands, stashes, meta, selectedPath, selectedCommitHash, busy, message, signOff, gpg, force } = props
   const [searchQuery, setSearchQuery] = useState('')
   const [filterAnchor, setFilterAnchor] = useState<{ top: number; left: number } | null>(null)
+  const [selectedExtensions, setSelectedExtensions] = useState<string[]>([])
+  const [selectedAuthors, setSelectedAuthors] = useState<string[]>([])
   const [commandTimeFilter, setCommandTimeFilter] = useState<CommandTimeFilter | null>(null)
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter | null>(null)
+  const [logFilters, setLogFilters] = useState<LogFilterSummary | null>(null)
+  const [logFiltersLoading, setLogFiltersLoading] = useState(false)
+  const [filteredLog, setFilteredLog] = useState<CommitEntry[] | null>(null)
+  const [filteredLogLoading, setFilteredLogLoading] = useState(false)
   const filterRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setFilterAnchor(null)
   }, [tab])
+
+  useEffect(() => {
+    setSelectedAuthors([])
+    setHistoryFilter(null)
+    setLogFilters(null)
+    setFilteredLog(null)
+  }, [project])
+
+  useEffect(() => {
+    if (!status) return
+    const validKeys = new Set(buildExtensionFilter(status.changes).options.map((opt) => opt.key))
+    setSelectedExtensions((prev) => {
+      const next = prev.filter((key) => validKeys.has(key))
+      return next.length === prev.length ? prev : next
+    })
+  }, [status])
+
+  useEffect(() => {
+    if (tab !== 'log' || !project) return
+    let cancelled = false
+    setLogFiltersLoading(true)
+    api
+      .fetchLogFilters(project)
+      .then((summary) => {
+        if (cancelled) return
+        setLogFilters(summary)
+        const validAuthors = new Set(summary.authors.map((item) => item.key))
+        setSelectedAuthors((prev) => {
+          const next = prev.filter((author) => validAuthors.has(author))
+          return next.length === prev.length ? prev : next
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setLogFilters(null)
+      })
+      .finally(() => {
+        if (!cancelled) setLogFiltersLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [tab, project, log])
+
+  const hasActiveLogFilter = historyFilter !== null || selectedAuthors.length > 0
+
+  useEffect(() => {
+    if (tab !== 'log' || !project || !hasActiveLogFilter) {
+      setFilteredLog(null)
+      setFilteredLogLoading(false)
+      return
+    }
+    let cancelled = false
+    setFilteredLogLoading(true)
+    const bounds = buildTimeBounds(historyFilter)
+    api
+      .fetchLog(project, {
+        size: 200,
+        since: bounds.since,
+        until: bounds.until,
+        authors: selectedAuthors,
+        topAuthors: logFilters?.topAuthors,
+      })
+      .then((entries) => {
+        if (!cancelled) setFilteredLog(entries)
+      })
+      .catch(() => {
+        if (!cancelled) setFilteredLog([])
+      })
+      .finally(() => {
+        if (!cancelled) setFilteredLogLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [tab, project, hasActiveLogFilter, historyFilter, selectedAuthors, logFilters])
 
   useEffect(() => {
     if (!filterAnchor) return
@@ -127,8 +230,12 @@ export default function Sidebar(props: SidebarProps) {
     }
   }, [filterAnchor])
 
-  const showFilterIcon = tab === 'log' || tab === 'commands'
-  const filterActive = (tab === 'commands' && commandTimeFilter !== null) || (tab === 'log' && historyFilter !== null)
+  const showFilterIcon = tab === 'changes' || tab === 'log' || tab === 'commands'
+  const filterActive =
+    (tab === 'changes' && selectedExtensions.length > 0) ||
+    (tab === 'commands' && commandTimeFilter !== null) ||
+    (tab === 'log' && (historyFilter !== null || selectedAuthors.length > 0))
+  const filterTitle = tab === 'changes' ? '按扩展名筛选改动' : tab === 'log' ? '筛选历史提交' : '按时间筛选命令'
 
   return (
     <aside className="sidebar">
@@ -166,8 +273,8 @@ export default function Sidebar(props: SidebarProps) {
                   const rect = event.currentTarget.getBoundingClientRect()
                   setFilterAnchor({ top: rect.bottom + 6, left: rect.left })
                 }}
-                title={tab === 'log' ? '筛选历史提交' : '按时间筛选命令'}
-                aria-label={tab === 'log' ? '筛选历史提交' : '按时间筛选命令'}
+                title={filterTitle}
+                aria-label={filterTitle}
               >
                 <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M2.5 3.5h11l-4.2 5v4l-2.6-1.3V8.5l-4.2-5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -177,9 +284,15 @@ export default function Sidebar(props: SidebarProps) {
                 <SidebarFilterPopover
                   tab={tab}
                   anchorRect={filterAnchor}
-                  log={log}
+                  changes={status?.changes ?? []}
+                  logFilters={logFilters}
+                  logFiltersLoading={logFiltersLoading}
+                  selectedExtensions={selectedExtensions}
+                  selectedAuthors={selectedAuthors}
                   commandTimeFilter={commandTimeFilter}
                   historyFilter={historyFilter}
+                  onChangeExtensions={setSelectedExtensions}
+                  onChangeAuthors={setSelectedAuthors}
                   onSelectCommandTime={setCommandTimeFilter}
                   onSelectHistoryFilter={setHistoryFilter}
                   onClose={() => setFilterAnchor(null)}
@@ -201,6 +314,7 @@ export default function Sidebar(props: SidebarProps) {
             status={status}
             selectedPath={selectedPath}
             searchQuery={searchQuery}
+            selectedExtensions={selectedExtensions}
             busy={busy}
             onSelect={props.onSelect}
             onToggle={props.onToggle}
@@ -222,13 +336,13 @@ export default function Sidebar(props: SidebarProps) {
         ) : null}
         {tab === 'log' ? (
           <LogPanel
-            entries={log}
+            entries={hasActiveLogFilter ? (filteredLog ?? []) : log}
             selectedHash={selectedCommitHash}
             currentOid={status?.oid ?? ''}
             isDetached={status !== null && status.branch === null}
             meta={meta}
             searchQuery={searchQuery}
-            historyFilter={historyFilter}
+            loading={hasActiveLogFilter && filteredLogLoading}
             busy={busy}
             onSelect={props.onSelectCommit}
             onSwitchToCommit={props.onSwitchToCommit}

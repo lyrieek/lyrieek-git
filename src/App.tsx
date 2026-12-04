@@ -149,6 +149,7 @@ function App() {
 
       <div className="workspace">
         <Sidebar
+          project={projectDraft}
           tab={tab}
           status={status}
           branches={branches}

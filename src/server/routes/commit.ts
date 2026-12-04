@@ -12,6 +12,55 @@ import { resolveProject } from '../lib/settings.js'
 const COMMIT_TIMEOUT = 120_000
 const MAX_SHOW_BYTES = 1024 * 1024
 const LOG_FORMAT = '%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x1e'
+const LOG_FILTER_FORMAT = '%an%x00%aI%x1e'
+const OTHER_AUTHORS_KEY = '__other__'
+
+function parseStringArrayQuery(raw?: string): string[] {
+  if (!raw) return []
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (Array.isArray(parsed)) return parsed.filter((item): item is string => typeof item === 'string')
+  } catch {
+    return []
+  }
+  return []
+}
+
+function buildAuthorFilterSummary(counts: Map<string, number>) {
+  const sorted = [...counts.entries()].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  if (sorted.length <= 10) {
+    return {
+      authors: sorted.map(([author, count]) => ({
+        key: author,
+        label: author,
+        count,
+        title: `${author}（${count} 次提交）`,
+      })),
+      topAuthors: sorted.map(([author]) => author),
+    }
+  }
+
+  const topNine = sorted.slice(0, 9)
+  const rest = sorted.slice(9)
+  const restCount = rest.reduce((sum, [, count]) => sum + count, 0)
+  return {
+    authors: [
+      ...topNine.map(([author, count]) => ({
+        key: author,
+        label: author,
+        count,
+        title: `${author}（${count} 次提交）`,
+      })),
+      {
+        key: OTHER_AUTHORS_KEY,
+        label: '其他人',
+        count: restCount,
+        title: `其他 ${rest.length} 位作者（${restCount} 次提交）`,
+      },
+    ],
+    topAuthors: topNine.map(([author]) => author),
+  }
+}
 
 export function registerCommitRoutes(server: FastifyInstance) {
   server.post<{ Body: { project?: string; message: string; date?: string; gpg?: boolean; signOff?: boolean; allowEmpty?: boolean } }>(
@@ -50,11 +99,93 @@ export function registerCommitRoutes(server: FastifyInstance) {
     },
   )
 
-  server.get<{ Querystring: { project?: string; size?: string; skip?: string; ref?: string } }>('/api/log', async (request) => {
+  server.get<{ Querystring: { project?: string; ref?: string } }>('/api/log/filters', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const args = ['log', '--no-color', `--pretty=format:${LOG_FILTER_FORMAT}`]
+    if (request.query.ref) args.push(assertRef(request.query.ref))
+
+    const result = await runGit(args, {
+      cwd: base,
+      allowFailure: true,
+    })
+    if (result.exitCode !== 0) {
+      return ok({
+        total: 0,
+        allToday: true,
+        authors: [],
+        topAuthors: [],
+        years: [],
+        quarterCounts: {},
+      })
+    }
+
+    const authorCounts = new Map<string, number>()
+    const quarterCounts: Record<string, number> = {}
+    const todayStr = new Date().toDateString()
+    let allToday = true
+    let total = 0
+    let minYear = Number.POSITIVE_INFINITY
+    let maxYear = Number.NEGATIVE_INFINITY
+
+    for (const record of result.stdout.split('\u001E')) {
+      if (record.trim() === '') continue
+      total += 1
+      const [rawAuthor = '', rawDate = ''] = record.split('\0')
+      const author = rawAuthor.trim() || '未知作者'
+      authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1)
+
+      const ts = Date.parse(rawDate.trim())
+      if (Number.isNaN(ts)) continue
+      const d = new Date(ts)
+      if (d.toDateString() !== todayStr) allToday = false
+      const year = d.getFullYear()
+      const quarter = Math.floor(d.getMonth() / 3) + 1
+      if (year < minYear) minYear = year
+      if (year > maxYear) maxYear = year
+      const key = `${year}-Q${quarter}`
+      quarterCounts[key] = (quarterCounts[key] ?? 0) + 1
+    }
+
+    const years: number[] = []
+    if (Number.isFinite(minYear) && Number.isFinite(maxYear)) {
+      for (let y = minYear; y <= maxYear; y++) years.push(y)
+    }
+
+    const { authors, topAuthors } = buildAuthorFilterSummary(authorCounts)
+    return ok({
+      total,
+      allToday,
+      authors,
+      topAuthors,
+      years,
+      quarterCounts,
+    })
+  })
+
+  server.get<{
+    Querystring: {
+      project?: string
+      size?: string
+      skip?: string
+      ref?: string
+      since?: string
+      until?: string
+      authors?: string
+      topAuthors?: string
+    }
+  }>('/api/log', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     const size = Math.min(Math.max(Number(request.query.size) || 30, 1), 200)
     const skip = Math.max(Number(request.query.skip) || 0, 0)
-    const args = ['log', '--no-color', `--pretty=format:${LOG_FORMAT}`, '-n', String(size), `--skip=${skip}`]
+    const selectedAuthors = parseStringArrayQuery(request.query.authors)
+    const topAuthors = new Set(parseStringArrayQuery(request.query.topAuthors))
+
+    const args = ['log', '--no-color', `--pretty=format:${LOG_FORMAT}`]
+    if (request.query.since) args.push(`--since=${request.query.since}`)
+    if (request.query.until) args.push(`--until=${request.query.until}`)
+    if (selectedAuthors.length === 0) {
+      args.push('-n', String(size), `--skip=${skip}`)
+    }
     if (request.query.ref) args.push(assertRef(request.query.ref))
 
     const result = await runGit(args, {
@@ -63,13 +194,24 @@ export function registerCommitRoutes(server: FastifyInstance) {
     })
     if (result.exitCode !== 0) return ok([])
 
-    const entries = result.stdout
+    let entries = result.stdout
       .split('\u001E')
       .filter((record) => record.trim() !== '')
       .map((record) => {
         const [rawHash, short, author, date, subject, refs] = record.split('\0')
         return { hash: rawHash.trim(), short: short.trim(), author, date, subject, refs: refs ?? '' }
       })
+
+    if (selectedAuthors.length > 0) {
+      const includeOther = selectedAuthors.includes(OTHER_AUTHORS_KEY)
+      entries = entries.filter((entry) => {
+        const author = entry.author.trim() || '未知作者'
+        if (selectedAuthors.includes(author)) return true
+        return includeOther && !topAuthors.has(author)
+      })
+      entries = entries.slice(skip, skip + size)
+    }
+
     return ok(entries)
   })
 

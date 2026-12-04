@@ -4,21 +4,6 @@ import type { CommitEntry, ProjectMeta } from '../types'
 
 export type HistoryFilter = { kind: 'time'; value: '3m' | '3m-30m' | '30m+' } | { kind: 'quarter'; year: number; quarter: 1 | 2 | 3 | 4 }
 
-function matchesHistoryFilter(dateValue: string, filter: HistoryFilter | null, nowMs: number): boolean {
-  if (!filter) return true
-  const ts = Date.parse(dateValue)
-  if (Number.isNaN(ts)) return false
-  if (filter.kind === 'time') {
-    const diffMs = nowMs - ts
-    if (filter.value === '3m') return diffMs <= 3 * 60_000
-    if (filter.value === '3m-30m') return diffMs > 3 * 60_000 && diffMs <= 30 * 60_000
-    return diffMs > 30 * 60_000
-  }
-  const d = new Date(ts)
-  const q = Math.floor(d.getMonth() / 3) + 1
-  return d.getFullYear() === filter.year && q === filter.quarter
-}
-
 function shortDate(value: string): string {
   return value.slice(0, 19).replace('T', ' ')
 }
@@ -63,7 +48,7 @@ interface LogPanelProps {
   isDetached: boolean
   meta: ProjectMeta | null
   searchQuery?: string
-  historyFilter?: HistoryFilter | null
+  loading?: boolean
   busy: boolean
   onSelect: (entry: CommitEntry) => void
   onSwitchToCommit: (entry: CommitEntry) => void
@@ -76,7 +61,7 @@ export default function LogPanel({
   isDetached,
   meta,
   searchQuery = '',
-  historyFilter = null,
+  loading = false,
   busy,
   onSelect,
   onSwitchToCommit,
@@ -108,11 +93,11 @@ export default function LogPanel({
     }
   }, [menuTarget])
 
+  if (loading && entries.length === 0) return <p className="empty">正在筛选提交…</p>
   if (entries.length === 0) return <p className="empty">暂无提交</p>
 
   const query = searchQuery.trim().toLowerCase()
   const filteredEntries = entries.filter((entry) => {
-    if (!matchesHistoryFilter(entry.date, historyFilter, now)) return false
     if (!query) return true
     return (
       entry.hash.toLowerCase().includes(query) ||
