@@ -5,10 +5,22 @@ import { HttpError } from '../lib/errors.js'
 import { runGit } from '../lib/git.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
+import { inspectTextBuffer, readFileLastCommit } from '../lib/repo-meta.js'
 import { resolveProject } from '../lib/settings.js'
 import { readStatus } from '../lib/status.js'
 
 const MAX_FILE_BYTES = 1024 * 1024
+
+async function inspectWorkingFileStats(
+  filePath: string,
+): Promise<{ fileSize: number | null; lineCount: number | null; eol: 'LF' | 'CRLF' | 'Mixed' | null }> {
+  const stat = await fs.stat(filePath).catch(() => null)
+  if (!stat?.isFile()) return { fileSize: null, lineCount: null, eol: null }
+  if (stat.size > MAX_FILE_BYTES) return { fileSize: stat.size, lineCount: null, eol: null }
+  const buffer = await fs.readFile(filePath).catch(() => null)
+  if (!buffer) return { fileSize: stat.size, lineCount: null, eol: null }
+  return { fileSize: stat.size, ...inspectTextBuffer(buffer) }
+}
 
 export function registerStatusRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string; path?: string } }>('/api/status', async (request) => {
@@ -41,7 +53,8 @@ export function registerStatusRoutes(server: FastifyInstance) {
       if (request.body.staged) args.push('--cached')
       args.push('--', relative)
       const result = await runGit(args, { cwd: base })
-      return ok({ file: relative, diff: result.stdout })
+      const stats = await inspectWorkingFileStats(absolute)
+      return ok({ file: relative, diff: result.stdout, fileSize: stats.fileSize, lineCount: stats.lineCount, eol: stats.eol })
     },
   )
 
@@ -59,7 +72,15 @@ export function registerStatusRoutes(server: FastifyInstance) {
     if (buffer.includes(0)) {
       return reply.code(415).send({ ok: false, error: { message: 'Binary file' } })
     }
-    return ok({ path: path.relative(base, absolute), size: stat.size, content: buffer.toString('utf8') })
+    const stats = inspectTextBuffer(buffer)
+    return ok({
+      path: path.relative(base, absolute),
+      size: stat.size,
+      fileSize: stat.size,
+      content: buffer.toString('utf8'),
+      lineCount: stats.lineCount,
+      eol: stats.eol,
+    })
   })
 
   server.get<{ Querystring: { project?: string; path: string; start?: string; end?: string; maxChars?: string } }>(
@@ -103,6 +124,14 @@ export function registerStatusRoutes(server: FastifyInstance) {
       })
     },
   )
+
+  server.get<{ Querystring: { project?: string; path: string } }>('/api/diff/file-commit', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    if (!request.query.path) throw new HttpError(400, 'path is required')
+    const absolute = resolveSafe(base, request.query.path)
+    const relative = path.relative(base, absolute)
+    return ok(await readFileLastCommit(base, relative))
+  })
 
   server.post<{ Body: { project?: string; path: string; kind?: string } }>(
     '/api/file/delete',

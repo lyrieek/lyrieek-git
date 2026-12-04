@@ -7,13 +7,18 @@ import type {
   ConfigGroupsResult,
   ConfigScope,
   ContextLinesResult,
+  DiffFileStats,
+  FileLastCommit,
   FsDirsResponse,
   FsRoot,
   GitEnvResult,
   LogFilterSummary,
+  LineEndingKind,
   Project,
   ProjectMeta,
+  RepoSize,
   RepoStatus,
+  RepoStatusExtras,
   ScanProjectsResult,
   StashEntry,
 } from './types'
@@ -134,6 +139,10 @@ export function fetchCommitFileLines(
   )
 }
 
+export function fetchCommitFileStats(project: string, ref: string, path: string): Promise<DiffFileStats> {
+  return request<DiffFileStats>(`/commit/file-stats${query({ project, ref, path })}`)
+}
+
 export function fetchWorkingFileLines(project: string, path: string, start: number, end: number, maxChars?: number): Promise<ContextLinesResult> {
   return request<ContextLinesResult>(
     `/diff/file-lines${query({ project, path, start: String(start), end: String(end), maxChars: maxChars ? String(maxChars) : '' })}`,
@@ -144,16 +153,40 @@ export function fetchProjectMeta(project: string): Promise<ProjectMeta> {
   return request<ProjectMeta>(`/project/meta${query({ project })}`)
 }
 
+export function fetchRepoSize(project: string): Promise<RepoSize> {
+  return request<RepoSize>(`/project/size${query({ project })}`)
+}
+
+export function fetchRepoExtras(project: string): Promise<RepoStatusExtras> {
+  return request<RepoStatusExtras>(`/project/extras${query({ project })}`)
+}
+
+export function fetchFileLastCommit(project: string, path: string): Promise<FileLastCommit | null> {
+  return request<FileLastCommit | null>(`/diff/file-commit${query({ project, path })}`)
+}
+
 export function openInExplorer(project: string, filePath: string): Promise<{ path: string }> {
   return request<{ path: string }>(`/project/explorer${query({ project, path: filePath, select: '1' })}`)
 }
 
-export function fetchDiff(project: string, file: string, staged: boolean): Promise<{ diff: string }> {
-  return request<{ diff: string }>('/diff', { method: 'POST', body: JSON.stringify({ project, file, staged }) })
+export function fetchDiff(
+  project: string,
+  file: string,
+  staged: boolean,
+): Promise<{ diff: string; fileSize: number | null; lineCount: number | null; eol: LineEndingKind | null }> {
+  return request<{ diff: string; fileSize: number | null; lineCount: number | null; eol: LineEndingKind | null }>('/diff', {
+    method: 'POST',
+    body: JSON.stringify({ project, file, staged }),
+  })
 }
 
-export function fetchFile(project: string, path: string): Promise<{ content: string }> {
-  return request<{ content: string }>(`/file${query({ project, path })}`)
+export function fetchFile(
+  project: string,
+  path: string,
+): Promise<{ content: string; fileSize: number | null; lineCount: number | null; eol: LineEndingKind | null }> {
+  return request<{ content: string; fileSize: number | null; lineCount: number | null; eol: LineEndingKind | null }>(
+    `/file${query({ project, path })}`,
+  )
 }
 
 export function deleteFile(project: string, path: string, kind?: string): Promise<{ path: string }> {

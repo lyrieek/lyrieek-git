@@ -20,6 +20,7 @@ interface SidebarProps {
   stashes: StashEntry[]
   meta: ProjectMeta | null
   selectedPath: string
+  selectedStaged?: boolean
   selectedCommitHash: string
   busy: boolean
   message: string
@@ -122,7 +123,24 @@ function buildTimeBounds(filter: HistoryFilter | null): { since?: string; until?
 }
 
 export default function Sidebar(props: SidebarProps) {
-  const { project, tab, status, branches, log, commands, stashes, meta, selectedPath, selectedCommitHash, busy, message, signOff, gpg, force } = props
+  const {
+    project,
+    tab,
+    status,
+    branches,
+    log,
+    commands,
+    stashes,
+    meta,
+    selectedPath,
+    selectedStaged,
+    selectedCommitHash,
+    busy,
+    message,
+    signOff,
+    gpg,
+    force,
+  } = props
   const [searchQuery, setSearchQuery] = useState('')
   const [filterAnchor, setFilterAnchor] = useState<{ top: number; left: number } | null>(null)
   const [selectedExtensions, setSelectedExtensions] = useState<string[]>([])
@@ -313,6 +331,7 @@ export default function Sidebar(props: SidebarProps) {
           <ChangesPanel
             status={status}
             selectedPath={selectedPath}
+            selectedStaged={selectedStaged}
             searchQuery={searchQuery}
             selectedExtensions={selectedExtensions}
             busy={busy}

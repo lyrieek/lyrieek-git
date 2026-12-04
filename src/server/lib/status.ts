@@ -30,13 +30,6 @@ const CODE_KIND: Record<string, ChangeKind> = {
   U: 'unmerged',
 }
 
-function kindFromXY(x: string, y: string): ChangeKind {
-  for (const code of ['U', 'R', 'C', 'D', 'A', 'T', 'M']) {
-    if (x === code || y === code) return CODE_KIND[code]
-  }
-  return 'modified'
-}
-
 function parseHeader(line: string): Partial<RepoStatus> {
   if (line.startsWith('# branch.oid ')) return { oid: line.slice('# branch.oid '.length) }
   if (line.startsWith('# branch.head ')) {
@@ -53,29 +46,40 @@ function parseHeader(line: string): Partial<RepoStatus> {
   return {}
 }
 
-function parseOrdinary(line: string): FileChange {
-  const parts = line.split(' ')
-  const xy = parts[1]
-  return {
-    path: parts.slice(8).join(' '),
-    index: xy[0],
-    worktree: xy[1],
-    kind: kindFromXY(xy[0], xy[1]),
-    staged: xy[0] !== '.',
+function splitOrdinaryOrRenamed(filePath: string, x: string, y: string, origPath?: string): FileChange[] {
+  const items: FileChange[] = []
+  if (x !== '.') {
+    items.push({
+      path: filePath,
+      ...(origPath ? { origPath } : {}),
+      index: x,
+      worktree: '.',
+      kind: CODE_KIND[x] ?? 'modified',
+      staged: true,
+    })
   }
+  if (y !== '.') {
+    items.push({
+      path: filePath,
+      index: '.',
+      worktree: y,
+      kind: CODE_KIND[y] ?? 'modified',
+      staged: false,
+    })
+  }
+  return items
 }
 
-function parseRenamed(line: string, origPath: string): FileChange {
+function parseOrdinary(line: string): FileChange[] {
   const parts = line.split(' ')
   const xy = parts[1]
-  return {
-    path: parts.slice(9).join(' '),
-    origPath,
-    index: xy[0],
-    worktree: xy[1],
-    kind: kindFromXY(xy[0], xy[1]),
-    staged: xy[0] !== '.',
-  }
+  return splitOrdinaryOrRenamed(parts.slice(8).join(' '), xy[0], xy[1])
+}
+
+function parseRenamed(line: string, origPath: string): FileChange[] {
+  const parts = line.split(' ')
+  const xy = parts[1]
+  return splitOrdinaryOrRenamed(parts.slice(9).join(' '), xy[0], xy[1], origPath)
 }
 
 function parseUnmerged(line: string): FileChange {
@@ -104,13 +108,13 @@ export async function readStatus(cwd: string): Promise<RepoStatus> {
       continue
     }
     if (line.startsWith('1 ')) {
-      status.changes.push(parseOrdinary(line))
+      status.changes.push(...parseOrdinary(line))
       continue
     }
     if (line.startsWith('2 ')) {
       const origPath = fields[index + 1] ?? ''
       index += 1
-      status.changes.push(parseRenamed(line, origPath))
+      status.changes.push(...parseRenamed(line, origPath))
       continue
     }
     if (line.startsWith('u ')) {

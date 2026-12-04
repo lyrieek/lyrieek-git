@@ -111,11 +111,6 @@ export default function Toolbar({
         选择项目…
       </button>
       <BranchChipPopover status={status} branches={branches} busy={busy} onSwitchBranch={onSwitchBranch} />
-      {status ? (
-        <span className="chip muted">
-          ↑{status.ahead} ↓{status.behind}
-        </span>
-      ) : null}
       <Tooltip item={{ title: '刷新' }} side="bottom">
         <button
           type="button"

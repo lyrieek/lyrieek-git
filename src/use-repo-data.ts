@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from './api'
-import type { BranchInfo, CommandLogEntry, CommitEntry, RepoStatus, StashEntry } from './types'
+import type { BranchInfo, CommandLogEntry, CommitEntry, RepoSize, RepoStatus, RepoStatusExtras, StashEntry } from './types'
 
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -13,6 +13,8 @@ export function useRepoData(project: string) {
   const [commands, setCommands] = useState<CommandLogEntry[]>([])
   const [hidden, setHidden] = useState<string[]>([])
   const [stashes, setStashes] = useState<StashEntry[]>([])
+  const [repoSize, setRepoSize] = useState<RepoSize | null>(null)
+  const [repoExtras, setRepoExtras] = useState<RepoStatusExtras | null>(null)
   const [busy, setBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +40,14 @@ export function useRepoData(project: string) {
       setHidden(nextHidden)
       setCommands(nextCommands)
       setStashes(nextStashes)
+      api
+        .fetchRepoSize(name)
+        .then(setRepoSize)
+        .catch(() => setRepoSize(null))
+      api
+        .fetchRepoExtras(name)
+        .then(setRepoExtras)
+        .catch(() => setRepoExtras(null))
       return nextStatus
     } catch (err) {
       setError(messageOf(err))
@@ -49,8 +59,10 @@ export function useRepoData(project: string) {
   }, [])
 
   useEffect(() => {
+    setRepoSize(null)
+    setRepoExtras(null)
     if (project) refresh(project)
   }, [project, refresh])
 
-  return { status, branches, log, commands, hidden, stashes, busy, refreshing, error, setError, setBusy, refresh }
+  return { status, branches, log, commands, hidden, stashes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh }
 }

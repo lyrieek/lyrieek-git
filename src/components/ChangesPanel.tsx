@@ -74,6 +74,7 @@ export function matchesExtensionFilter(change: FileChange, selectedExtensions: s
 interface ChangesPanelProps {
   status: RepoStatus | null
   selectedPath: string
+  selectedStaged?: boolean
   searchQuery?: string
   selectedExtensions?: string[]
   busy: boolean
@@ -146,6 +147,7 @@ function Row({
 export default function ChangesPanel({
   status,
   selectedPath,
+  selectedStaged = false,
   searchQuery = '',
   selectedExtensions = [],
   busy,
@@ -204,7 +206,7 @@ export default function ChangesPanel({
             <Row
               key={`u-${change.path}`}
               change={change}
-              active={change.path === selectedPath}
+              active={change.path === selectedPath && change.staged === selectedStaged}
               onSelect={() => onSelect(change)}
               onToggle={() => onToggle(change)}
               onContextMenu={(event) => openMenu(event, change)}
@@ -225,7 +227,7 @@ export default function ChangesPanel({
             <Row
               key={`s-${change.path}`}
               change={change}
-              active={change.path === selectedPath}
+              active={change.path === selectedPath && change.staged === selectedStaged}
               onSelect={() => onSelect(change)}
               onToggle={() => onToggle(change)}
               onContextMenu={(event) => openMenu(event, change)}

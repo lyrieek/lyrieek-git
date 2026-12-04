@@ -10,6 +10,8 @@ import { listGitEnvEntries } from '../lib/git-env.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { parseRemoteWebUrl } from '../lib/remote-web.js'
+import { readRepoStatusExtras } from '../lib/repo-meta.js'
+import { readRepoSize } from '../lib/repo-size.js'
 import { loadProjects, resolveProject, saveProjects, selectProject, type ProjectSetting } from '../lib/settings.js'
 import { readStatus } from '../lib/status.js'
 
@@ -62,6 +64,16 @@ async function resolveConfigFilePath(base: string, scope: 'local' | 'global'): P
 function registerProjectCrudRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/project/pwd', (request) => {
     return ok({ path: resolveProject(request.query.project).projectPath })
+  })
+
+  server.get<{ Querystring: { project?: string } }>('/api/project/size', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok(await readRepoSize(base))
+  })
+
+  server.get<{ Querystring: { project?: string } }>('/api/project/extras', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok(await readRepoStatusExtras(base))
   })
 
   server.post<{ Body: { project: string } }>(

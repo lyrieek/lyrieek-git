@@ -7,6 +7,7 @@ import { clearSingleUseGitEnv } from '../lib/git-env.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { assertRef } from '../lib/refs.js'
+import { readCommitFileStats } from '../lib/repo-meta.js'
 import { resolveProject } from '../lib/settings.js'
 
 const COMMIT_TIMEOUT = 120_000
@@ -277,6 +278,14 @@ export function registerCommitRoutes(server: FastifyInstance) {
       return ok(await getFileContextLines(base, ref, rel, start, end, maxChars))
     },
   )
+
+  server.get<{ Querystring: { project?: string; ref: string; path: string } }>('/api/commit/file-stats', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    const ref = assertRef(request.query.ref)
+    if (!request.query.path) throw new HttpError(400, 'path is required')
+    const rel = path.relative(base, resolveSafe(base, request.query.path)).split(path.sep).join('/')
+    return ok(await readCommitFileStats(base, ref, rel))
+  })
 
   server.post<{ Body: { project?: string; mode: 'soft' | 'mixed' | 'hard'; ref: string } }>(
     '/api/reset',

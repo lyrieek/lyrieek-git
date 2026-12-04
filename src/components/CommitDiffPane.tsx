@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import * as api from '../api'
-import type { CommitFileDiffResult, CommitFileSummary, CommitSummaryResult, ParsedDiffLine, ProjectMeta } from '../types'
+import type {
+  CommitFileDiffResult,
+  CommitFileSummary,
+  CommitSummaryResult,
+  DiffFileStats,
+  FileLastCommit,
+  ParsedDiffLine,
+  ProjectMeta,
+} from '../types'
 import { messageOf } from '../use-repo-data'
 import DiffLineContextMenu, { type DiffContextTarget } from './DiffLineContextMenu'
 import DiffLineText from './DiffLineText'
@@ -16,10 +24,18 @@ import {
   type HunkExpandState,
 } from './DiffHunkExpand'
 
+export interface CommitStatusBarData {
+  diffStats: DiffFileStats | null
+  diffDelta: { additions: number; deletions: number } | null
+  selectedLine: number | null
+  fileLastCommit: FileLastCommit | null
+}
+
 interface CommitDiffPaneProps {
   project: string
   meta: ProjectMeta | null
   commitHash: string
+  onActiveFileStatsChange?: (data: CommitStatusBarData | null) => void
 }
 
 interface FileDiffState extends HunkExpandState {
@@ -106,7 +122,7 @@ function CommitFileBlock({
   onToggle: () => void
   onExpandContext: (hunkIndex: number, direction: 'up' | 'down', step?: number) => void
   onCollapseContext: (hunkIndex: number, direction: 'up' | 'down') => void
-  onSelectLine: (key: string) => void
+  onSelectLine: (key: string, line: ParsedDiffLine) => void
   onContextMenuLine: (event: ReactMouseEvent<HTMLDivElement>, key: string, line: ParsedDiffLine) => void
 }) {
   const diff = state.diff
@@ -162,7 +178,7 @@ function CommitFileBlock({
                           <div
                             key={lineIdx}
                             className={`diff-line selectable ${kindClass}${isSelected ? ' selected' : ''}`}
-                            onClick={() => onSelectLine(lineKey)}
+                            onClick={() => onSelectLine(lineKey, line)}
                             onContextMenu={(event) => onContextMenuLine(event, lineKey, line)}
                           >
                             <span className="diff-ln">{line.oldLine ?? ''}</span>
@@ -239,7 +255,7 @@ function CommitSummaryBody({
   onToggleFile: (file: CommitFileSummary) => void
   onExpandContext: (file: CommitFileSummary, hunkIdx: number, dir: 'up' | 'down', step?: number) => void
   onCollapseContext: (file: CommitFileSummary, hunkIdx: number, dir: 'up' | 'down') => void
-  onSelectLine: (key: string) => void
+  onSelectLine: (key: string, line: ParsedDiffLine, file: CommitFileSummary) => void
   onContextMenuLine: (event: ReactMouseEvent<HTMLDivElement>, key: string, line: ParsedDiffLine, file: CommitFileSummary) => void
 }) {
   return (
@@ -279,7 +295,7 @@ function CommitSummaryBody({
               onToggle={() => onToggleFile(file)}
               onExpandContext={(hunkIdx, dir, step) => onExpandContext(file, hunkIdx, dir, step)}
               onCollapseContext={(hunkIdx, dir) => onCollapseContext(file, hunkIdx, dir)}
-              onSelectLine={onSelectLine}
+              onSelectLine={(key, line) => onSelectLine(key, line, file)}
               onContextMenuLine={(event, key, line) => onContextMenuLine(event, key, line, file)}
             />
           )
@@ -386,17 +402,89 @@ function useCommitDiffData(project: string, commitHash: string, onResetSelection
   return { summary, loading, error, fileStates, setFileStates, toggleFile }
 }
 
-export default function CommitDiffPane({ project, meta, commitHash }: CommitDiffPaneProps) {
+export default function CommitDiffPane({ project, meta, commitHash, onActiveFileStatsChange }: CommitDiffPaneProps) {
   const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null)
+  const [selectedLineInfo, setSelectedLineInfo] = useState<{ filePath: string; lineNumber: number | null } | null>(null)
+  const [activeFileStats, setActiveFileStats] = useState<DiffFileStats | null>(null)
   const [menuTarget, setMenuTarget] = useState<DiffContextTarget | null>(null)
   const [toast, setToast] = useState<{ kind: 'notice' | 'warn'; text: string } | null>(null)
+  const statsCacheRef = useRef<Record<string, DiffFileStats>>({})
 
   const resetSelection = useCallback(() => {
     setSelectedLineKey(null)
+    setSelectedLineInfo(null)
+    setActiveFileStats(null)
     setMenuTarget(null)
   }, [])
 
   const { summary, loading, error, fileStates, setFileStates, toggleFile } = useCommitDiffData(project, commitHash, resetSelection)
+
+  const activeFile = summary
+    ? ((selectedLineInfo ? summary.files.find((f) => f.path === selectedLineInfo.filePath) : null) ?? summary.files[0] ?? null)
+    : null
+
+  useEffect(() => {
+    if (!project || !summary || !activeFile) {
+      setActiveFileStats(null)
+      return
+    }
+    if (activeFile.binary) {
+      setActiveFileStats({ fileSize: null, lineCount: null, eol: null })
+      return
+    }
+    const targetRef = activeFile.status === 'D' ? (summary.commit.parents[0] ?? '') : commitHash
+    const targetPath = activeFile.status === 'D' ? (activeFile.origPath ?? activeFile.path) : activeFile.path
+    if (!targetRef) {
+      setActiveFileStats(null)
+      return
+    }
+    const cacheKey = `${targetRef}:${targetPath}`
+    const cached = statsCacheRef.current[cacheKey]
+    if (cached) {
+      setActiveFileStats(cached)
+      return
+    }
+
+    let cancelled = false
+    api
+      .fetchCommitFileStats(project, targetRef, targetPath)
+      .then((res) => {
+        if (cancelled) return
+        statsCacheRef.current[cacheKey] = res
+        setActiveFileStats(res)
+      })
+      .catch(() => {
+        if (!cancelled) setActiveFileStats(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [project, summary, activeFile, commitHash])
+
+  useEffect(() => {
+    if (!onActiveFileStatsChange) return
+    if (!summary || !activeFile) {
+      onActiveFileStatsChange(null)
+      return
+    }
+    const diffDelta =
+      activeFile.additions !== null || activeFile.deletions !== null
+        ? { additions: activeFile.additions ?? 0, deletions: activeFile.deletions ?? 0 }
+        : null
+    const fileLastCommit: FileLastCommit = {
+      hash: summary.commit.hash,
+      short: summary.commit.short,
+      author: summary.commit.author,
+      date: summary.commit.date,
+      subject: summary.commit.message.split('\n')[0] ?? '',
+    }
+    onActiveFileStatsChange({
+      diffStats: activeFileStats,
+      diffDelta,
+      selectedLine: selectedLineInfo?.filePath === activeFile.path ? selectedLineInfo.lineNumber : null,
+      fileLastCommit,
+    })
+  }, [onActiveFileStatsChange, summary, activeFile, activeFileStats, selectedLineInfo])
 
   useEffect(() => {
     if (!toast) return
@@ -479,10 +567,14 @@ export default function CommitDiffPane({ project, meta, commitHash }: CommitDiff
             onToggleFile={toggleFile}
             onExpandContext={expandContext}
             onCollapseContext={collapseContext}
-            onSelectLine={setSelectedLineKey}
+            onSelectLine={(key, line, file) => {
+              setSelectedLineKey(key)
+              setSelectedLineInfo({ filePath: file.path, lineNumber: line.newLine ?? line.oldLine })
+            }}
             onContextMenuLine={(event, key, line, file) => {
               event.preventDefault()
               setSelectedLineKey(key)
+              setSelectedLineInfo({ filePath: file.path, lineNumber: line.newLine ?? line.oldLine })
               setMenuTarget({
                 x: event.clientX,
                 y: event.clientY,

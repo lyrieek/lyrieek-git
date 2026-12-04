@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 export interface TooltipItem {
@@ -12,6 +12,7 @@ interface TooltipProps {
   children: ReactNode
   side?: 'top' | 'bottom'
   className?: string
+  panelClassName?: string
 }
 
 interface TooltipPosition {
@@ -22,12 +23,53 @@ interface TooltipPosition {
 
 const GAP = 8
 const MARGIN = 8
+const CLOSE_DELAY_MS = 600
 
-export default function Tooltip({ item, children, side = 'top', className }: TooltipProps) {
+let activeCloser: (() => void) | null = null
+
+export default function Tooltip({ item, children, side = 'top', className, panelClassName }: TooltipProps) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<TooltipPosition | null>(null)
   const triggerRef = useRef<HTMLSpanElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
+  const closeTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null)
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      globalThis.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  const closeImmediately = useCallback(() => {
+    clearCloseTimer()
+    if (activeCloser === closeImmediately) activeCloser = null
+    setOpen(false)
+  }, [clearCloseTimer])
+
+  const openTooltip = useCallback(() => {
+    clearCloseTimer()
+    if (activeCloser && activeCloser !== closeImmediately) {
+      activeCloser()
+    }
+    activeCloser = closeImmediately
+    setOpen(true)
+  }, [clearCloseTimer, closeImmediately])
+
+  const scheduleClose = useCallback(() => {
+    clearCloseTimer()
+    closeTimerRef.current = globalThis.setTimeout(() => {
+      closeTimerRef.current = null
+      closeImmediately()
+    }, CLOSE_DELAY_MS)
+  }, [clearCloseTimer, closeImmediately])
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimer()
+      if (activeCloser === closeImmediately) activeCloser = null
+    }
+  }, [clearCloseTimer, closeImmediately])
 
   useLayoutEffect(() => {
     if (!open) {
@@ -67,10 +109,10 @@ export default function Tooltip({ item, children, side = 'top', className }: Too
     if (!open) return
     function close(event: Event) {
       const target = event.target as Node
-      if (!triggerRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false)
+      if (!triggerRef.current?.contains(target) && !panelRef.current?.contains(target)) closeImmediately()
     }
     function onKey(event: Event) {
-      if ((event as { key?: string }).key === 'Escape') setOpen(false)
+      if ((event as { key?: string }).key === 'Escape') closeImmediately()
     }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', onKey)
@@ -78,25 +120,27 @@ export default function Tooltip({ item, children, side = 'top', className }: Too
       document.removeEventListener('mousedown', close)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, closeImmediately])
 
   return (
     <span
       ref={triggerRef}
       className={className ? `tooltip ${className}` : 'tooltip'}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={openTooltip}
+      onMouseLeave={scheduleClose}
+      onFocus={openTooltip}
+      onBlur={closeImmediately}
     >
       {children}
       {open
         ? createPortal(
             <div
               ref={panelRef}
-              className="tooltip-panel"
+              className={panelClassName ? `tooltip-panel ${panelClassName}` : 'tooltip-panel'}
               role="tooltip"
               data-side={position?.placement ?? side}
+              onMouseEnter={openTooltip}
+              onMouseLeave={scheduleClose}
               style={{
                 left: position?.left ?? 0,
                 top: position?.top ?? 0,

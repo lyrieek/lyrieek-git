@@ -191,4 +191,42 @@ export interface GitEnvResult {
   items: GitEnvEntry[]
 }
 
+export interface RepoSize {
+  totalBytes: number
+  gitBytes: number
+  trackedBytes: number
+  untrackedBytes: number
+  ignoredBytes: number
+}
+
+export type RepoInProgress = 'MERGE' | 'REBASE' | 'CHERRY-PICK' | 'BISECT' | null
+
+export interface RepoIdentity {
+  name: string | null
+  email: string | null
+  autocrlf: string | null
+}
+
+export interface RepoStatusExtras {
+  inProgress: RepoInProgress
+  lastFetchAt: string | null
+  identity: RepoIdentity
+}
+
+export interface FileLastCommit {
+  hash: string
+  short: string
+  author: string
+  date: string
+  subject: string
+}
+
+export type LineEndingKind = 'LF' | 'CRLF' | 'Mixed'
+
+export interface DiffFileStats {
+  fileSize: number | null
+  lineCount: number | null
+  eol: LineEndingKind | null
+}
+
 export type Tab = 'changes' | 'branches' | 'log' | 'commands'

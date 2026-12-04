@@ -24,6 +24,7 @@ interface DiffPaneProps {
   diff: string
   raw: boolean
   loading: boolean
+  onSelectLine?: (lineNumber: number | null) => void
 }
 
 interface ParsedUnifiedDiff {
@@ -96,7 +97,7 @@ function createInitialExpandState(hunks: ParsedDiffHunk[]): WorkingDiffExpandSta
   }
 }
 
-export default function DiffPane({ project, meta, refForWeb, file, diff, raw, loading }: DiffPaneProps) {
+export default function DiffPane({ project, meta, refForWeb, file, diff, raw, loading, onSelectLine }: DiffPaneProps) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [menuTarget, setMenuTarget] = useState<DiffContextTarget | null>(null)
   const [toast, setToast] = useState<{ kind: 'notice' | 'warn'; text: string } | null>(null)
@@ -109,7 +110,8 @@ export default function DiffPane({ project, meta, refForWeb, file, diff, raw, lo
     setSelectedKey(null)
     setMenuTarget(null)
     setExpandState(createInitialExpandState(parsed.hunks))
-  }, [file, diff, raw, parsed.hunks])
+    onSelectLine?.(null)
+  }, [file, diff, raw, parsed.hunks, onSelectLine])
 
   useEffect(() => {
     if (!toast) return
@@ -196,7 +198,10 @@ export default function DiffPane({ project, meta, refForWeb, file, diff, raw, lo
                 <div
                   key={key}
                   className={`diff-line add selectable${selectedKey === key ? ' selected' : ''}`}
-                  onClick={() => setSelectedKey(key)}
+                  onClick={() => {
+                    setSelectedKey(key)
+                    onSelectLine?.(index + 1)
+                  }}
                   onContextMenu={(event) => openLineMenu(event, key, index + 1, text)}
                 >
                   <span className="diff-ln">{index + 1}</span>
@@ -245,7 +250,10 @@ export default function DiffPane({ project, meta, refForWeb, file, diff, raw, lo
                         <div
                           key={key}
                           className={`diff-line selectable ${kindClass}${selectedKey === key ? ' selected' : ''}`}
-                          onClick={() => setSelectedKey(key)}
+                          onClick={() => {
+                            setSelectedKey(key)
+                            onSelectLine?.(line.newLine ?? line.oldLine)
+                          }}
                           onContextMenu={(event) => openLineMenu(event, key, line.newLine ?? line.oldLine, line.text)}
                         >
                           <span className="diff-ln">{line.oldLine ?? ''}</span>

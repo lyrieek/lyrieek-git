@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import * as api from './api'
-import type { FileChange, RepoStatus } from './types'
+import type { DiffFileStats, FileChange, RepoStatus } from './types'
 import { messageOf } from './use-repo-data'
 
 interface UseWorkspaceActionsOptions {
@@ -9,6 +9,7 @@ interface UseWorkspaceActionsOptions {
   setSelected: (change: FileChange | null) => void
   setSelectedCommitHash: (hash: string) => void
   setDiff: (diff: string) => void
+  setDiffStats: (stats: DiffFileStats | null) => void
   setRaw: (raw: boolean) => void
   setDiffLoading: (loading: boolean) => void
   setBusy: (busy: boolean) => void
@@ -22,6 +23,7 @@ export function useWorkspaceActions({
   setSelected,
   setSelectedCommitHash,
   setDiff,
+  setDiffStats,
   setRaw,
   setDiffLoading,
   setBusy,
@@ -60,22 +62,25 @@ export function useWorkspaceActions({
           const result = await api.fetchFile(project, change.path)
           setRaw(true)
           setDiff(result.content)
+          setDiffStats({ fileSize: result.fileSize, lineCount: result.lineCount, eol: result.eol })
         } else {
           const result = await api.fetchDiff(project, change.path, change.staged)
           setRaw(false)
           setDiff(result.diff)
+          setDiffStats({ fileSize: result.fileSize, lineCount: result.lineCount, eol: result.eol })
         }
       } catch (err: unknown) {
         if (!silent) {
           setRaw(false)
           setDiff('')
+          setDiffStats(null)
         }
         setError(messageOf(err))
       } finally {
         if (!silent) setDiffLoading(false)
       }
     },
-    [project, setDiff, setDiffLoading, setError, setRaw],
+    [project, setDiff, setDiffLoading, setDiffStats, setError, setRaw],
   )
 
   function openDiff(change: FileChange) {
@@ -103,6 +108,7 @@ export function useWorkspaceActions({
       if (selected?.path === target.path) {
         setSelected(null)
         setDiff('')
+        setDiffStats(null)
         setRaw(false)
       }
     })
