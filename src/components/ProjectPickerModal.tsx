@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../api'
 import type { FsDirEntry, FsRoot, Project } from '../types'
 import { messageOf } from '../use-repo-data'
@@ -223,13 +223,21 @@ function SavedProjectsList({
       <div className="picker-saved-list">
         {projects.map((item) => {
           const isCurrent = item.name === activeProject
+          const isMissing = item.exists === false
           const disabled = busyName === item.name
           return (
-            <div key={item.name} className={`picker-saved-item${isCurrent ? ' active' : ''}`}>
+            <div key={item.name} className={`picker-saved-item${isCurrent ? ' active' : ''}${isMissing ? ' missing' : ''}`}>
               <div className="picker-saved-head">
-                <button type="button" className="picker-saved-name" onClick={() => onSelect(item.name)} disabled={disabled}>
+                <button
+                  type="button"
+                  className="picker-saved-name"
+                  onClick={() => onSelect(item.name)}
+                  disabled={disabled || isMissing}
+                  title={isMissing ? '项目路径不存在' : ''}
+                >
                   <span>{item.name}</span>
                   {isCurrent ? <span className="chip">当前</span> : null}
+                  {isMissing ? <span className="chip danger">路径不存在</span> : null}
                 </button>
                 <span className="picker-saved-time">加入：{formatAddedAt(item.addedAt)}</span>
                 <button
@@ -290,6 +298,22 @@ function SavedProjectsList({
 export default function ProjectPickerModal({ open, projects, activeProject, onClose, onSelectProject, onProjectsChanged }: ProjectPickerModalProps) {
   const [tab, setTab] = useState<ModalTab>('browse')
   const [notice, setNotice] = useState<string | null>(null)
+  const onProjectsChangedRef = useRef(onProjectsChanged)
+  onProjectsChangedRef.current = onProjectsChanged
+
+  useEffect(() => {
+    if (!open || tab !== 'saved') return
+    let cancelled = false
+    api
+      .fetchProjects()
+      .then((list) => {
+        if (!cancelled) onProjectsChangedRef.current(list)
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [open, tab])
 
   useEffect(() => {
     if (!open) return

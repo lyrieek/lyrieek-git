@@ -24,6 +24,7 @@ export interface Project {
   languages: string[]
   lang: string
   addedAt?: string
+  exists?: boolean
   status?: RepoStatus | null
 }
 

@@ -262,8 +262,10 @@ function registerProjectManageRoutes(server: FastifyInstance) {
     const projects = loadProjects()
     const data = await Promise.all(
       projects.map(async (project) => {
-        const status = await readStatus(project.projectPath).catch(() => null)
-        return Object.assign(project, { status })
+        const stat = await fs.stat(project.projectPath).catch(() => null)
+        const exists = Boolean(stat?.isDirectory())
+        const status = exists ? await readStatus(project.projectPath).catch(() => null) : null
+        return Object.assign(project, { exists, status })
       }),
     )
     return ok(data)

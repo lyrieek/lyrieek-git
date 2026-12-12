@@ -49,6 +49,11 @@
   color: var(--text);
 }
 
+.chip.danger {
+  background: var(--diff-del-bg);
+  color: var(--danger);
+}
+
 .spacer {
   flex: 1;
 }
@@ -1638,6 +1643,29 @@ input[type='checkbox'] {
 
 .picker-saved-item.active {
   border-color: var(--border-strong);
+}
+
+.picker-saved-item.missing {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  border-style: dashed;
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface-2));
+}
+
+.picker-saved-item.missing.active {
+  border-color: var(--danger);
+}
+
+.picker-saved-item.missing .picker-saved-name {
+  color: var(--danger);
+}
+
+.picker-saved-item.missing .picker-saved-name:disabled {
+  opacity: 0.9;
+}
+
+.picker-saved-item.missing .picker-saved-path {
+  color: var(--diff-del-fg);
+  text-decoration: line-through;
 }
 
 .picker-saved-head {
