@@ -227,6 +227,18 @@ export function fetchRemotes(project: string): Promise<RemoteInfo[]> {
   return request<RemoteInfo[]>(`/remote${query({ project })}`)
 }
 
+export function addRemote(project: string, url: string, name = 'origin'): Promise<RemoteInfo[]> {
+  return request<RemoteInfo[]>('/remote/add', { method: 'POST', body: JSON.stringify({ project, name, url }) })
+}
+
+export function updateRemote(project: string, name: string, url: string, newName?: string): Promise<RemoteInfo[]> {
+  return request<RemoteInfo[]>('/remote', { method: 'PATCH', body: JSON.stringify({ project, name, newName, url }) })
+}
+
+export function removeRemote(project: string, name: string): Promise<RemoteInfo[]> {
+  return request<RemoteInfo[]>('/remote', { method: 'DELETE', body: JSON.stringify({ project, name }) })
+}
+
 export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean> = {}): Promise<unknown> {
   return request<unknown>(`/remote/${action}`, { method: 'POST', body: JSON.stringify({ project, ...options }) })
 }

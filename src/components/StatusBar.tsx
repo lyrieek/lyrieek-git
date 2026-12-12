@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import type { RemoteInfo } from '../api'
 import type { DiffFileStats, FileLastCommit, RepoSize, RepoStatus, RepoStatusExtras } from '../types'
+import StatusBarRemote from './StatusBarRemote'
 import Tooltip from './Tooltip'
 
 interface DiffDelta {
@@ -8,7 +10,10 @@ interface DiffDelta {
 }
 
 interface StatusBarProps {
+  project: string
   status: RepoStatus | null
+  remotes: RemoteInfo[]
+  busy: boolean
   stashCount: number
   repoSize: RepoSize | null
   repoExtras: RepoStatusExtras | null
@@ -17,6 +22,10 @@ interface StatusBarProps {
   diffDelta: DiffDelta | null
   selectedLine: number | null
   fileLastCommit: FileLastCommit | null
+  onFetch: () => void
+  onPull: () => void
+  onPush: () => void
+  onRemoteAdded: () => void
 }
 
 function formatBytes(bytes: number): string {
@@ -107,15 +116,29 @@ function RepoIdentityItem({ extras }: { extras: RepoStatusExtras }) {
 }
 
 function StatusBarLeft({
+  project,
   status,
+  remotes,
+  busy,
   stashCount,
   repoSize,
   repoExtras,
+  onFetch,
+  onPull,
+  onPush,
+  onRemoteAdded,
 }: {
+  project: string
   status: RepoStatus | null
+  remotes: RemoteInfo[]
+  busy: boolean
   stashCount: number
   repoSize: RepoSize | null
   repoExtras: RepoStatusExtras | null
+  onFetch: () => void
+  onPull: () => void
+  onPush: () => void
+  onRemoteAdded: () => void
 }) {
   const [copiedOid, setCopiedOid] = useState(false)
 
@@ -135,9 +158,16 @@ function StatusBarLeft({
   return (
     <div className="statusbar-left">
       {status ? (
-        <span className="chip muted">
-          ↑{status.ahead} ↓{status.behind}
-        </span>
+        <StatusBarRemote
+          project={project}
+          status={status}
+          remotes={remotes}
+          busy={busy}
+          onFetch={onFetch}
+          onPull={onPull}
+          onPush={onPush}
+          onRemoteAdded={onRemoteAdded}
+        />
       ) : null}
 
       {status?.upstream ? <span className="statusbar-item">{status.upstream}</span> : null}
@@ -233,7 +263,10 @@ function StatusBarRight({
 }
 
 export default function StatusBar({
+  project,
   status,
+  remotes,
+  busy,
   stashCount,
   repoSize,
   repoExtras,
@@ -242,10 +275,26 @@ export default function StatusBar({
   diffDelta,
   selectedLine,
   fileLastCommit,
+  onFetch,
+  onPull,
+  onPush,
+  onRemoteAdded,
 }: StatusBarProps) {
   return (
     <footer className="statusbar">
-      <StatusBarLeft status={status} stashCount={stashCount} repoSize={repoSize} repoExtras={repoExtras} />
+      <StatusBarLeft
+        project={project}
+        status={status}
+        remotes={remotes}
+        busy={busy}
+        stashCount={stashCount}
+        repoSize={repoSize}
+        repoExtras={repoExtras}
+        onFetch={onFetch}
+        onPull={onPull}
+        onPush={onPush}
+        onRemoteAdded={onRemoteAdded}
+      />
       <div className="spacer" />
       {showDiffStats ? (
         <StatusBarRight diffStats={diffStats} diffDelta={diffDelta} selectedLine={selectedLine} fileLastCommit={fileLastCommit} />

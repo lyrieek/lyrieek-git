@@ -101,7 +101,7 @@ function App() {
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
   const [projectDraft, setProjectDraft] = useState('')
-  const { status, branches, log, commands, hidden, stashes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh } =
+  const { status, branches, log, commands, hidden, stashes, remotes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh } =
     useRepoData(projectDraft)
   const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError)
 
@@ -290,7 +290,10 @@ function App() {
       </div>
 
       <StatusBar
+        project={project}
         status={status}
+        remotes={remotes}
+        busy={busy}
         stashCount={stashes.length}
         repoSize={repoSize}
         repoExtras={repoExtras}
@@ -299,6 +302,12 @@ function App() {
         diffDelta={rightStatus?.diffDelta ?? null}
         selectedLine={rightStatus?.selectedLine ?? null}
         fileLastCommit={rightStatus?.fileLastCommit ?? null}
+        onFetch={() => actions.remote('fetch')}
+        onPull={() => actions.remote('pull')}
+        onPush={() => actions.remote('push')}
+        onRemoteAdded={() => {
+          refreshAll(false)
+        }}
       />
 
       <ProjectPickerModal

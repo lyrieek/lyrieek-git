@@ -13,6 +13,7 @@ export function useRepoData(project: string) {
   const [commands, setCommands] = useState<CommandLogEntry[]>([])
   const [hidden, setHidden] = useState<string[]>([])
   const [stashes, setStashes] = useState<StashEntry[]>([])
+  const [remotes, setRemotes] = useState<api.RemoteInfo[]>([])
   const [repoSize, setRepoSize] = useState<RepoSize | null>(null)
   const [repoExtras, setRepoExtras] = useState<RepoStatusExtras | null>(null)
   const [busy, setBusy] = useState(false)
@@ -26,13 +27,14 @@ export function useRepoData(project: string) {
     if (!silent) setBusy(true)
     setError(null)
     try {
-      const [nextStatus, nextBranches, nextLog, nextHidden, nextCommands, nextStashes] = await Promise.all([
+      const [nextStatus, nextBranches, nextLog, nextHidden, nextCommands, nextStashes, nextRemotes] = await Promise.all([
         api.fetchStatus(name),
         api.fetchBranches(name),
         api.fetchLog(name),
         api.fetchHidden(name),
         api.fetchCommandLog(200),
         api.fetchStashes(name),
+        api.fetchRemotes(name).catch(() => []),
       ])
       setStatus(nextStatus)
       setBranches(nextBranches)
@@ -40,6 +42,7 @@ export function useRepoData(project: string) {
       setHidden(nextHidden)
       setCommands(nextCommands)
       setStashes(nextStashes)
+      setRemotes(nextRemotes)
       api
         .fetchRepoSize(name)
         .then(setRepoSize)
@@ -61,8 +64,9 @@ export function useRepoData(project: string) {
   useEffect(() => {
     setRepoSize(null)
     setRepoExtras(null)
+    setRemotes([])
     if (project) refresh(project)
   }, [project, refresh])
 
-  return { status, branches, log, commands, hidden, stashes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh }
+  return { status, branches, log, commands, hidden, stashes, remotes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh }
 }

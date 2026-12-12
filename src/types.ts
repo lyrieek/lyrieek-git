@@ -25,6 +25,7 @@ export interface Project {
   lang: string
   addedAt?: string
   exists?: boolean
+  hasIcon?: boolean
   status?: RepoStatus | null
 }
 

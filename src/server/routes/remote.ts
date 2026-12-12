@@ -37,6 +37,91 @@ export function registerRemoteRoutes(server: FastifyInstance) {
     return ok(parseRemotes(result.stdout))
   })
 
+  server.post<{ Body: { project?: string; name?: string; url: string } }>(
+    '/api/remote/add',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            name: { type: 'string' },
+            url: { type: 'string', minLength: 1 },
+          },
+          required: ['url'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const url = request.body.url.trim()
+      if (!url) throw new HttpError(400, 'Remote URL is required')
+      const name = assertRemote(request.body.name?.trim() || 'origin')
+      await runGit(['remote', 'add', name, url], { cwd: base })
+      const result = await runGit(['remote', '-v'], { cwd: base })
+      return ok(parseRemotes(result.stdout))
+    },
+  )
+
+  server.patch<{ Body: { project?: string; name: string; newName?: string; url: string } }>(
+    '/api/remote',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            name: { type: 'string', minLength: 1 },
+            newName: { type: 'string' },
+            url: { type: 'string', minLength: 1 },
+          },
+          required: ['name', 'url'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const name = assertRemote(request.body.name)
+      const url = request.body.url.trim()
+      if (!url) throw new HttpError(400, 'Remote URL is required')
+      let targetName = name
+      const nextName = request.body.newName?.trim()
+      if (nextName && nextName !== name) {
+        targetName = assertRemote(nextName, 'newName')
+        await runGit(['remote', 'rename', name, targetName], { cwd: base })
+      }
+      await runGit(['remote', 'set-url', targetName, url], { cwd: base })
+      const result = await runGit(['remote', '-v'], { cwd: base })
+      return ok(parseRemotes(result.stdout))
+    },
+  )
+
+  server.delete<{ Body: { project?: string; name: string } }>(
+    '/api/remote',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            name: { type: 'string', minLength: 1 },
+          },
+          required: ['name'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const name = assertRemote(request.body.name)
+      await runGit(['remote', 'remove', name], { cwd: base })
+      const result = await runGit(['remote', '-v'], { cwd: base })
+      return ok(parseRemotes(result.stdout))
+    },
+  )
+
   server.post<{ Body: { project?: string; remote?: string; prune?: boolean } }>(
     '/api/remote/fetch',
     {

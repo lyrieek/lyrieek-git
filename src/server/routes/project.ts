@@ -9,6 +9,7 @@ import { runGit } from '../lib/git.js'
 import { listGitEnvEntries } from '../lib/git-env.js'
 import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
+import { findProjectIcon } from '../lib/project-icon.js'
 import { parseRemoteWebUrl } from '../lib/remote-web.js'
 import { readRepoStatusExtras } from '../lib/repo-meta.js'
 import { readRepoSize } from '../lib/repo-size.js'
@@ -74,6 +75,14 @@ function registerProjectCrudRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/project/extras', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     return ok(await readRepoStatusExtras(base))
+  })
+
+  server.get<{ Querystring: { project?: string } }>('/api/project/icon', async (request, reply) => {
+    const base = resolveProject(request.query.project).projectPath
+    const icon = await findProjectIcon(base)
+    if (!icon) return reply.code(404).send()
+    const content = await fs.readFile(icon.filePath)
+    return reply.header('Content-Type', icon.contentType).header('Cache-Control', 'no-cache').send(content)
   })
 
   server.post<{ Body: { project: string } }>(
@@ -264,8 +273,9 @@ function registerProjectManageRoutes(server: FastifyInstance) {
       projects.map(async (project) => {
         const stat = await fs.stat(project.projectPath).catch(() => null)
         const exists = Boolean(stat?.isDirectory())
-        const status = exists ? await readStatus(project.projectPath).catch(() => null) : null
-        return Object.assign(project, { exists, status })
+        if (!exists) return Object.assign(project, { exists, hasIcon: false, status: null })
+        const [status, icon] = await Promise.all([readStatus(project.projectPath).catch(() => null), findProjectIcon(project.projectPath)])
+        return Object.assign(project, { exists, hasIcon: Boolean(icon), status })
       }),
     )
     return ok(data)

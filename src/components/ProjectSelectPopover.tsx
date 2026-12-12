@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Project } from '../types'
+import ProjectIcon from './ProjectIcon'
 
 interface ProjectSelectPopoverProps {
   projects: Project[]
@@ -64,6 +65,7 @@ export default function ProjectSelectPopover({ projects, project, onProject }: P
           aria-expanded={open}
           title={selectedProject ? `${selectedProject.name} (${selectedProject.projectPath})` : '切换项目'}
         >
+          {selectedProject ? <ProjectIcon name={selectedProject.name} hasIcon={selectedProject.hasIcon} /> : null}
           <span className="project-select-label">{project || '暂无项目'}</span>
           <ChevronDownIcon />
         </button>
@@ -103,7 +105,10 @@ export default function ProjectSelectPopover({ projects, project, onProject }: P
                       title={item.projectPath}
                     >
                       <span className="project-option-main">
-                        <span className="project-option-name">{item.name}</span>
+                        <span className="project-option-title">
+                          <ProjectIcon name={item.name} hasIcon={item.hasIcon} />
+                          <span className="project-option-name">{item.name}</span>
+                        </span>
                         {active ? <span className="project-option-check">✓</span> : null}
                       </span>
                       <span className="project-option-path">{item.projectPath}</span>
