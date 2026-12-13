@@ -4,6 +4,7 @@ import AppModals from './components/AppModals'
 import CommitDiffPane, { type CommitStatusBarData } from './components/CommitDiffPane'
 import DiffPane from './components/DiffPane'
 import ProjectPickerModal from './components/ProjectPickerModal'
+import RepoStatsModal from './components/RepoStatsModal'
 import SettingsModal from './components/SettingsModal'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
@@ -98,6 +99,7 @@ function App() {
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
   const [projectDraft, setProjectDraft] = useState('')
@@ -136,7 +138,10 @@ function App() {
     [project, refresh, reloadDiff, selected, selectedCommitHash],
   )
 
-  useAutoRefresh({ enabled: Boolean(project) && !busy && !refreshing && !pickerOpen && !settingsOpen, onRefresh: () => refreshAll(true) })
+  useAutoRefresh({
+    enabled: Boolean(project) && !busy && !refreshing && !pickerOpen && !settingsOpen && !statsOpen,
+    onRefresh: () => refreshAll(true),
+  })
 
   useEffect(() => {
     if (!selected) return
@@ -308,6 +313,7 @@ function App() {
         onRemoteAdded={() => {
           refreshAll(false)
         }}
+        onOpenStats={() => setStatsOpen(true)}
       />
 
       <ProjectPickerModal
@@ -323,6 +329,8 @@ function App() {
       />
 
       <SettingsModal open={settingsOpen} project={project} platform={projectMeta?.platform} onClose={() => setSettingsOpen(false)} />
+
+      <RepoStatsModal open={statsOpen} project={project} repoSize={repoSize} onClose={() => setStatsOpen(false)} />
 
       <AppModals
         stashPromptEntry={commitSwitch.stashPromptEntry}

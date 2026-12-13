@@ -26,9 +26,10 @@ interface StatusBarProps {
   onPull: () => void
   onPush: () => void
   onRemoteAdded: () => void
+  onOpenStats: () => void
 }
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   const units = ['KB', 'MB', 'GB', 'TB']
   let value = bytes / 1024
@@ -66,28 +67,33 @@ function formatExactTime(iso: string): string {
   return date.toLocaleString()
 }
 
-function RepoSizeItem({ repoSize }: { repoSize: RepoSize }) {
+function RepoSizeItem({ repoSize, onOpenStats }: { repoSize: RepoSize; onOpenStats: () => void }) {
   return (
-    <Tooltip
-      side="top"
-      panelClassName="statusbar-size-panel"
-      item={{
-        title: `仓库总大小：${formatBytes(repoSize.totalBytes)}（以下四项之和）`,
-        description: (
-          <div className="statusbar-size-tooltip">
-            <div className="statusbar-size-detail">.git 大小：{formatBytes(repoSize.gitBytes)}（Git 元数据与对象库）</div>
-            <div className="statusbar-size-detail">跟踪文件大小：{formatBytes(repoSize.trackedBytes)}（已纳入索引，含假定不变文件）</div>
-            <div className="statusbar-size-detail">未跟踪文件大小：{formatBytes(repoSize.untrackedBytes)}（未加入索引且未被忽略）</div>
-            <div className="statusbar-size-detail">忽略文件大小：{formatBytes(repoSize.ignoredBytes)}（.gitignore 等忽略的文件）</div>
-          </div>
-        ),
-      }}
-    >
-      <span className="statusbar-size">
-        {formatBytes(repoSize.totalBytes)} ({formatBytes(repoSize.gitBytes)} + {formatBytes(repoSize.trackedBytes)} +{' '}
-        {formatBytes(repoSize.untrackedBytes)} + {formatBytes(repoSize.ignoredBytes)})
-      </span>
-    </Tooltip>
+    <span className="statusbar-size-wrap">
+      <Tooltip
+        side="top"
+        panelClassName="statusbar-size-panel"
+        item={{
+          title: `仓库总大小：${formatBytes(repoSize.totalBytes)}（以下四项之和）`,
+          description: (
+            <div className="statusbar-size-tooltip">
+              <div className="statusbar-size-detail">.git 大小：{formatBytes(repoSize.gitBytes)}（Git 元数据与对象库）</div>
+              <div className="statusbar-size-detail">跟踪文件大小：{formatBytes(repoSize.trackedBytes)}（已纳入索引，含假定不变文件）</div>
+              <div className="statusbar-size-detail">未跟踪文件大小：{formatBytes(repoSize.untrackedBytes)}（未加入索引且未被忽略）</div>
+              <div className="statusbar-size-detail">忽略文件大小：{formatBytes(repoSize.ignoredBytes)}（.gitignore 等忽略的文件）</div>
+            </div>
+          ),
+        }}
+      >
+        <span className="statusbar-size">
+          {formatBytes(repoSize.totalBytes)} ({formatBytes(repoSize.gitBytes)} + {formatBytes(repoSize.trackedBytes)} +{' '}
+          {formatBytes(repoSize.untrackedBytes)} + {formatBytes(repoSize.ignoredBytes)})
+        </span>
+      </Tooltip>
+      <button type="button" className="statusbar-btn statusbar-stats-btn" onClick={onOpenStats} title="统计已跟踪文件的行数与数量">
+        统计
+      </button>
+    </span>
   )
 }
 
@@ -127,6 +133,7 @@ function StatusBarLeft({
   onPull,
   onPush,
   onRemoteAdded,
+  onOpenStats,
 }: {
   project: string
   status: RepoStatus | null
@@ -139,6 +146,7 @@ function StatusBarLeft({
   onPull: () => void
   onPush: () => void
   onRemoteAdded: () => void
+  onOpenStats: () => void
 }) {
   const [copiedOid, setCopiedOid] = useState(false)
 
@@ -192,7 +200,7 @@ function StatusBarLeft({
 
       {stashCount > 0 ? <span className="statusbar-item">Stash: {stashCount}</span> : null}
 
-      {repoSize ? <RepoSizeItem repoSize={repoSize} /> : null}
+      {repoSize ? <RepoSizeItem repoSize={repoSize} onOpenStats={onOpenStats} /> : null}
 
       {repoExtras?.lastFetchAt ? (
         <Tooltip side="top" item={{ title: '上次同步时间', description: formatExactTime(repoExtras.lastFetchAt) }}>
@@ -279,6 +287,7 @@ export default function StatusBar({
   onPull,
   onPush,
   onRemoteAdded,
+  onOpenStats,
 }: StatusBarProps) {
   return (
     <footer className="statusbar">
@@ -294,6 +303,7 @@ export default function StatusBar({
         onPull={onPull}
         onPush={onPush}
         onRemoteAdded={onRemoteAdded}
+        onOpenStats={onOpenStats}
       />
       <div className="spacer" />
       {showDiffStats ? (

@@ -201,6 +201,32 @@ export interface RepoSize {
   ignoredBytes: number
 }
 
+export interface RepoStatsBreakdownItem {
+  key: string
+  files: number
+  lines: number
+  bytes: number
+}
+
+export interface RepoStatsLargestFile {
+  path: string
+  bytes: number
+  lines: number | null
+}
+
+export interface RepoStats {
+  totalFiles: number
+  textFiles: number
+  binaryFiles: number
+  missingFiles: number
+  totalLines: number
+  totalBytes: number
+  extensions: RepoStatsBreakdownItem[]
+  directories: RepoStatsBreakdownItem[]
+  largestFiles: RepoStatsLargestFile[]
+  generatedAt: string
+}
+
 export type RepoInProgress = 'MERGE' | 'REBASE' | 'CHERRY-PICK' | 'BISECT' | null
 
 export interface RepoIdentity {

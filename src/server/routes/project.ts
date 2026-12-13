@@ -13,6 +13,7 @@ import { findProjectIcon } from '../lib/project-icon.js'
 import { parseRemoteWebUrl } from '../lib/remote-web.js'
 import { readRepoStatusExtras } from '../lib/repo-meta.js'
 import { readRepoSize } from '../lib/repo-size.js'
+import { readRepoStats } from '../lib/repo-stats.js'
 import { loadProjects, resolveProject, saveProjects, selectProject, type ProjectSetting } from '../lib/settings.js'
 import { readStatus } from '../lib/status.js'
 
@@ -70,6 +71,11 @@ function registerProjectCrudRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/project/size', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     return ok(await readRepoSize(base))
+  })
+
+  server.get<{ Querystring: { project?: string } }>('/api/project/stats', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok(await readRepoStats(base))
   })
 
   server.get<{ Querystring: { project?: string } }>('/api/project/extras', async (request) => {

@@ -17,6 +17,7 @@ import type {
   Project,
   ProjectMeta,
   RepoSize,
+  RepoStats,
   RepoStatus,
   RepoStatusExtras,
   ScanProjectsResult,
@@ -155,6 +156,10 @@ export function fetchProjectMeta(project: string): Promise<ProjectMeta> {
 
 export function fetchRepoSize(project: string): Promise<RepoSize> {
   return request<RepoSize>(`/project/size${query({ project })}`)
+}
+
+export function fetchRepoStats(project: string): Promise<RepoStats> {
+  return request<RepoStats>(`/project/stats${query({ project })}`)
 }
 
 export function fetchRepoExtras(project: string): Promise<RepoStatusExtras> {
