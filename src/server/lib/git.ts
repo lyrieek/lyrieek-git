@@ -62,6 +62,7 @@ export async function runGit(args: string[], options: GitRunOptions): Promise<Gi
     recordCommand({
       time: new Date().toISOString(),
       command,
+      args,
       cwd,
       exitCode: -1,
       durationMs: Date.now() - startedAt,
@@ -74,6 +75,7 @@ export async function runGit(args: string[], options: GitRunOptions): Promise<Gi
   recordCommand({
     time: new Date().toISOString(),
     command,
+    args,
     cwd,
     exitCode,
     durationMs: Date.now() - startedAt,

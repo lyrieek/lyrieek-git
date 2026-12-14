@@ -1,6 +1,7 @@
 import type {
   BranchInfo,
   CommandLogEntry,
+  CommandRerunResult,
   CommitEntry,
   CommitFileDiffResult,
   CommitSummaryResult,
@@ -265,6 +266,17 @@ export function resetTo(project: string, mode: 'soft' | 'mixed' | 'hard', ref: s
 
 export function fetchCommandLog(limit = 200): Promise<CommandLogEntry[]> {
   return request<CommandLogEntry[]>(`/command-log${query({ limit: String(limit) })}`)
+}
+
+export function rerunCommand(entry: Pick<CommandLogEntry, 'command' | 'cwd' | 'args'>): Promise<CommandRerunResult> {
+  return request<CommandRerunResult>('/command-log/rerun', {
+    method: 'POST',
+    body: JSON.stringify({
+      command: entry.command,
+      cwd: entry.cwd,
+      ...(entry.args && entry.args.length > 0 ? { args: entry.args } : {}),
+    }),
+  })
 }
 
 export function fetchHidden(project: string): Promise<string[]> {

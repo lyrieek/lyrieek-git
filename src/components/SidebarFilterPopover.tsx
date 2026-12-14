@@ -188,6 +188,7 @@ function LogFilterPopover({
         count: item.count,
         title: item.title,
         tooltip,
+        tooltipSide: 'left',
         tooltipPanelClassName: AUTHOR_MERGED_TOOLTIP_PANEL_CLASS,
       }
     })

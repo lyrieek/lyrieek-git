@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom'
 
 export interface TooltipItem {
-  title: string
+  title?: ReactNode
   description?: ReactNode
   command?: string
 }
@@ -10,7 +10,7 @@ export interface TooltipItem {
 interface TooltipProps {
   item: TooltipItem
   children: ReactNode
-  side?: 'top' | 'bottom'
+  side?: 'top' | 'bottom' | 'left' | 'right'
   className?: string
   panelClassName?: string
 }
@@ -18,7 +18,7 @@ interface TooltipProps {
 interface TooltipPosition {
   left: number
   top: number
-  placement: 'top' | 'bottom'
+  placement: 'top' | 'bottom' | 'left' | 'right'
 }
 
 const GAP = 8
@@ -85,15 +85,29 @@ export default function Tooltip({ item, children, side = 'top', className, panel
       const anchor = trigger.getBoundingClientRect()
       const box = panel.getBoundingClientRect()
       let placement = side
+      const maxLeft = Math.max(MARGIN, globalThis.innerWidth - box.width - MARGIN)
+      const maxTop = Math.max(MARGIN, globalThis.innerHeight - box.height - MARGIN)
 
-      if (placement === 'top' && anchor.top - box.height - GAP < MARGIN) placement = 'bottom'
-      else if (placement === 'bottom' && anchor.bottom + box.height + GAP > globalThis.innerHeight - MARGIN) placement = 'top'
+      let left = MARGIN
+      let top = MARGIN
 
-      const maxLeft = globalThis.innerWidth - box.width - MARGIN
-      const left = Math.min(Math.max(MARGIN, anchor.left + anchor.width / 2 - box.width / 2), Math.max(MARGIN, maxLeft))
-      const rawTop = placement === 'top' ? anchor.top - GAP - box.height : anchor.bottom + GAP
-      const maxTop = globalThis.innerHeight - box.height - MARGIN
-      const top = Math.min(Math.max(MARGIN, rawTop), Math.max(MARGIN, maxTop))
+      if (placement === 'left' || placement === 'right') {
+        if (placement === 'left' && anchor.left - box.width - GAP < MARGIN) placement = 'right'
+        else if (placement === 'right' && anchor.right + box.width + GAP > globalThis.innerWidth - MARGIN) placement = 'left'
+
+        const rawLeft = placement === 'left' ? anchor.left - GAP - box.width : anchor.right + GAP
+        const rawTop = anchor.top + anchor.height / 2 - box.height / 2
+        left = Math.min(Math.max(MARGIN, rawLeft), maxLeft)
+        top = Math.min(Math.max(MARGIN, rawTop), maxTop)
+      } else {
+        if (placement === 'top' && anchor.top - box.height - GAP < MARGIN) placement = 'bottom'
+        else if (placement === 'bottom' && anchor.bottom + box.height + GAP > globalThis.innerHeight - MARGIN) placement = 'top'
+
+        const rawLeft = anchor.left + anchor.width / 2 - box.width / 2
+        const rawTop = placement === 'top' ? anchor.top - GAP - box.height : anchor.bottom + GAP
+        left = Math.min(Math.max(MARGIN, rawLeft), maxLeft)
+        top = Math.min(Math.max(MARGIN, rawTop), maxTop)
+      }
 
       setPosition({ left, top, placement })
     }
@@ -131,7 +145,10 @@ export default function Tooltip({ item, children, side = 'top', className, panel
       onMouseEnter={openTooltip}
       onMouseLeave={scheduleClose}
       onFocus={openTooltip}
-      onBlur={closeImmediately}
+      onBlur={(event) => {
+        if (panelRef.current?.contains(event.relatedTarget as Node | null)) return
+        closeImmediately()
+      }}
     >
       {children}
       {open
@@ -149,7 +166,7 @@ export default function Tooltip({ item, children, side = 'top', className, panel
                 visibility: position ? 'visible' : 'hidden',
               }}
             >
-              <div className="tooltip-title">{item.title}</div>
+              {item.title ? <div className="tooltip-title">{item.title}</div> : null}
               {item.description ? <div className="tooltip-description">{item.description}</div> : null}
               {item.command ? (
                 <div className="tooltip-command">

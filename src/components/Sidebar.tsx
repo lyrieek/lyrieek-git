@@ -66,6 +66,7 @@ export interface SidebarProps {
     onStashPop: (ref: string) => void
     onStashDrop: (ref: string) => void
   }
+  onRerunCommand?: (entry: CommandLogEntry) => Promise<unknown>
 }
 
 const SEARCH_PLACEHOLDERS: Record<Tab, string> = {
@@ -221,6 +222,7 @@ export default function Sidebar({
   branchActions,
   logActions,
   extraActions,
+  onRerunCommand,
 }: SidebarProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [filterAnchor, setFilterAnchor] = useState<{ top: number; left: number } | null>(null)
@@ -325,7 +327,9 @@ export default function Sidebar({
             onSwitchToCommit={logActions.onSwitchToCommit}
           />
         ) : null}
-        {tab === 'commands' ? <CommandLogPanel entries={data.commands} searchQuery={searchQuery} timeFilter={commandTimeFilter} /> : null}
+        {tab === 'commands' ? (
+          <CommandLogPanel entries={data.commands} searchQuery={searchQuery} timeFilter={commandTimeFilter} busy={busy} onRerun={onRerunCommand} />
+        ) : null}
       </div>
 
       {tab === 'changes' ? <SidebarExtra stashes={data.stashes} busy={busy} status={data.status} actions={extraActions} /> : null}

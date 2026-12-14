@@ -130,6 +130,7 @@ function buildSidebarProps(
       onStashPop: actions.stashPop,
       onStashDrop: actions.stashDrop,
     },
+    onRerunCommand: actions.rerunCommand,
   }
 }
 

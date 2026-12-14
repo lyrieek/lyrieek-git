@@ -6,6 +6,7 @@ export interface CheckboxListItem {
   count?: number
   title?: string
   tooltip?: TooltipItem
+  tooltipSide?: 'top' | 'bottom' | 'left' | 'right'
   tooltipPanelClassName?: string
 }
 
@@ -51,7 +52,13 @@ export default function CheckboxList({ items, selected, onChange, emptyText = 'æ
         if (!item.tooltip) return row
 
         return (
-          <Tooltip key={item.key} item={item.tooltip} side="bottom" className="checkbox-list-tooltip" panelClassName={item.tooltipPanelClassName}>
+          <Tooltip
+            key={item.key}
+            item={item.tooltip}
+            side={item.tooltipSide ?? 'bottom'}
+            className="checkbox-list-tooltip"
+            panelClassName={item.tooltipPanelClassName}
+          >
             {row}
           </Tooltip>
         )

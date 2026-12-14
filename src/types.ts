@@ -114,8 +114,18 @@ export interface LogFilterSummary {
 export interface CommandLogEntry {
   time: string
   command: string
+  args?: string[]
   cwd: string
   exitCode: number
+  durationMs: number
+}
+
+export interface CommandRerunResult {
+  command: string
+  cwd: string
+  exitCode: number
+  stdout: string
+  stderr: string
   durationMs: number
 }
 

@@ -5,9 +5,53 @@ import { settingsHome } from './settings.js'
 export interface CommandLogEntry {
   time: string
   command: string
+  args?: string[]
   cwd: string
   exitCode: number
   durationMs: number
+}
+
+export function parseGitCommandArgs(command: string): string[] | null {
+  const tokens: string[] = []
+  let index = 0
+  const len = command.length
+
+  while (index < len) {
+    while (index < len && /\s/u.test(command[index])) index += 1
+    if (index >= len) break
+
+    if (command[index] === '"') {
+      let end = index + 1
+      let escaped = false
+      while (end < len) {
+        const ch = command[end]
+        if (escaped) {
+          escaped = false
+        } else if (ch === '\\') {
+          escaped = true
+        } else if (ch === '"') {
+          break
+        }
+        end += 1
+      }
+      if (end >= len) return null
+      const raw = command.slice(index, end + 1)
+      try {
+        tokens.push(JSON.parse(raw) as string)
+      } catch {
+        tokens.push(raw.slice(1, -1))
+      }
+      index = end + 1
+    } else {
+      let end = index
+      while (end < len && !/\s/u.test(command[end])) end += 1
+      tokens.push(command.slice(index, end))
+      index = end
+    }
+  }
+
+  if (tokens.length < 2 || tokens[0] !== 'git') return null
+  return tokens.slice(1)
 }
 
 const MAX_ENTRIES = 1000

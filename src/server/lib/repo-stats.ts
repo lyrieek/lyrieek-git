@@ -31,6 +31,126 @@ export interface RepoStats {
 const STAT_CONCURRENCY = 16
 const LARGEST_LIMIT = 10
 
+const BINARY_EXTENSIONS = new Set([
+  // Images
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.bmp',
+  '.ico',
+  '.icns',
+  '.tif',
+  '.tiff',
+  '.avif',
+  '.heic',
+  '.heif',
+  '.psd',
+  '.ai',
+  '.sketch',
+  '.fig',
+  '.raw',
+  '.cr2',
+  '.nef',
+  '.dds',
+  '.tga',
+  // Audio & Video
+  '.mp3',
+  '.wav',
+  '.ogg',
+  '.flac',
+  '.aac',
+  '.m4a',
+  '.wma',
+  '.opus',
+  '.mp4',
+  '.mkv',
+  '.avi',
+  '.mov',
+  '.wmv',
+  '.flv',
+  '.webm',
+  '.m4v',
+  // Fonts
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.otf',
+  '.eot',
+  // Archives & Packages
+  '.zip',
+  '.tar',
+  '.gz',
+  '.tgz',
+  '.bz2',
+  '.xz',
+  '.7z',
+  '.rar',
+  '.zst',
+  '.lz4',
+  '.cab',
+  '.dmg',
+  '.iso',
+  '.apk',
+  '.ipa',
+  '.deb',
+  '.rpm',
+  '.msi',
+  '.nupkg',
+  '.whl',
+  '.jar',
+  '.war',
+  '.ear',
+  // Executables & Compiled binaries
+  '.exe',
+  '.dll',
+  '.so',
+  '.dylib',
+  '.bin',
+  '.dat',
+  '.node',
+  '.wasm',
+  '.class',
+  '.pyc',
+  '.pyo',
+  '.o',
+  '.obj',
+  '.a',
+  '.lib',
+  '.pdb',
+  '.exp',
+  '.suo',
+  '.user',
+  // Documents & Databases
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.epub',
+  '.sqlite',
+  '.sqlite3',
+  '.db',
+  '.mdb',
+  '.accdb',
+  '.parquet',
+  '.arrow',
+  // 3D & Game assets
+  '.glb',
+  '.gltf',
+  '.fbx',
+  '.blend',
+  '.unitypackage',
+  '.uasset',
+  '.pak',
+])
+
 interface FileStatResult {
   relPath: string
   bytes: number
@@ -94,6 +214,10 @@ async function statTrackedFile(base: string, relPath: string): Promise<FileStatR
     return { relPath, bytes: stat.size, lines: null, binary: true }
   }
 
+  if (BINARY_EXTENSIONS.has(extensionOf(relPath))) {
+    return { relPath, bytes: stat.size, lines: null, binary: true }
+  }
+
   const counted = await countTextFile(fullPath, stat.size)
   return { relPath, bytes: counted.bytes, lines: counted.lines, binary: counted.binary }
 }
@@ -143,7 +267,9 @@ export async function readRepoStats(base: string): Promise<RepoStats> {
       else textFiles++
       totalLines += lines
       totalBytes += item.bytes
-      addToMap(extensionMap, extensionOf(item.relPath), lines, item.bytes)
+      if (!item.binary && lines > 0) {
+        addToMap(extensionMap, extensionOf(item.relPath), lines, item.bytes)
+      }
       addToMap(directoryMap, topDirectoryOf(item.relPath), lines, item.bytes)
       largest.push({ path: item.relPath, bytes: item.bytes, lines: item.lines })
     }

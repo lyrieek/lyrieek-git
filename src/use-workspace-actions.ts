@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import * as api from './api'
-import type { DiffFileStats, FileChange, RepoStatus } from './types'
+import type { CommandLogEntry, DiffFileStats, FileChange, RepoStatus } from './types'
 import { messageOf } from './use-repo-data'
 
 interface UseWorkspaceActionsOptions {
@@ -114,6 +114,24 @@ export function useWorkspaceActions({
     })
   }
 
+  async function rerunCommandEntry(entry: CommandLogEntry) {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await api.rerunCommand(entry)
+      await refresh(project)
+      if (result.exitCode !== 0) {
+        setError(result.stderr.trim() || result.stdout.trim() || `命令退出码 ${result.exitCode}`)
+      }
+      return result
+    } catch (err) {
+      setError(messageOf(err))
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return {
     message,
     setMessage,
@@ -146,5 +164,6 @@ export function useWorkspaceActions({
     unhidePath: (path: string) => run(() => api.unhidePath(project, path)),
     resetTo: (mode: 'soft' | 'mixed' | 'hard', ref: string, doForce: boolean) => run(() => api.resetTo(project, mode, ref, doForce)),
     confirmDeleteFile,
+    rerunCommand: rerunCommandEntry,
   }
 }

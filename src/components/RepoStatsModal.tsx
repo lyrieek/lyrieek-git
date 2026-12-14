@@ -97,7 +97,8 @@ function BreakdownList({
             <span className="repo-stats-row-values">
               <strong>{formatValue(item[metric])}</strong>
               <span className="repo-stats-row-sub">
-                {formatNumber(item.lines)} 行 · {formatNumber(item.files)} 文件 · {formatBytes(item.bytes)} · {formatPercent(item[metric], total)}
+                {item.lines > 0 ? `${formatNumber(item.lines)} 行 · ` : ''}
+                {formatNumber(item.files)} 文件 · {formatBytes(item.bytes)} · {formatPercent(item[metric], total)}
               </span>
             </span>
           </div>
@@ -319,21 +320,21 @@ function LineCompositionSection({ data }: { data: RepoStats }) {
 }
 
 function ExtensionSection({
-  data,
   items,
   sortKey,
   onSortChange,
   expanded,
   onToggleExpanded,
 }: {
-  data: RepoStats
   items: RepoStatsBreakdownItem[]
   sortKey: SortKey
   onSortChange: (key: SortKey) => void
   expanded: boolean
   onToggleExpanded: () => void
 }) {
-  const metricTotal = sortKey === 'lines' ? data.totalLines : sortKey === 'files' ? data.totalFiles : data.totalBytes
+  const visibleItems = items.filter((item) => item.lines > 0)
+  let metricTotal = 0
+  for (const item of visibleItems) metricTotal += item[sortKey]
   const metricFormat = sortKey === 'bytes' ? formatBytes : formatNumber
   const tabs: { key: SortKey; label: string }[] = [
     { key: 'lines', label: '行数' },
@@ -360,7 +361,7 @@ function ExtensionSection({
         </div>
       </div>
       <BreakdownList
-        items={items}
+        items={visibleItems}
         limit={EXTENSION_LIMIT}
         metric={sortKey}
         total={metricTotal}
@@ -507,7 +508,6 @@ export default function RepoStatsModal({ open, project, repoSize, onClose }: Rep
                   <LineCompositionSection key={data.generatedAt} data={data} />
 
                   <ExtensionSection
-                    data={data}
                     items={sortedExtensions}
                     sortKey={sortKey}
                     onSortChange={setSortKey}
