@@ -119,6 +119,13 @@ export function fetchLogFilters(project: string): Promise<LogFilterSummary> {
   return request<LogFilterSummary>(`/log/filters${query({ project })}`)
 }
 
+export function saveAuthorAliases(project: string, aliases: Record<string, string>): Promise<{ authorAliases: Record<string, string> }> {
+  return request<{ authorAliases: Record<string, string> }>('/log/author-aliases', {
+    method: 'PUT',
+    body: JSON.stringify({ project, aliases }),
+  })
+}
+
 export function fetchCommitSummary(project: string, ref: string): Promise<CommitSummaryResult> {
   return request<CommitSummaryResult>(`/commit/summary${query({ project, ref })}`)
 }

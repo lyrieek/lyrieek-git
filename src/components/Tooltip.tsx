@@ -91,7 +91,9 @@ export default function Tooltip({ item, children, side = 'top', className, panel
 
       const maxLeft = globalThis.innerWidth - box.width - MARGIN
       const left = Math.min(Math.max(MARGIN, anchor.left + anchor.width / 2 - box.width / 2), Math.max(MARGIN, maxLeft))
-      const top = placement === 'top' ? anchor.top - GAP - box.height : anchor.bottom + GAP
+      const rawTop = placement === 'top' ? anchor.top - GAP - box.height : anchor.bottom + GAP
+      const maxTop = globalThis.innerHeight - box.height - MARGIN
+      const top = Math.min(Math.max(MARGIN, rawTop), Math.max(MARGIN, maxTop))
 
       setPosition({ left, top, placement })
     }

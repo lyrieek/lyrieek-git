@@ -8,13 +8,23 @@ import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { assertRef } from '../lib/refs.js'
 import { readCommitFileStats } from '../lib/repo-meta.js'
-import { resolveProject } from '../lib/settings.js'
+import { resolveAuthorAlias, resolveProject, updateProjectAuthorAliases } from '../lib/settings.js'
 
 const COMMIT_TIMEOUT = 120_000
 const MAX_SHOW_BYTES = 1024 * 1024
 const LOG_FORMAT = '%H%x00%h%x00%an%x00%aI%x00%s%x00%D%x1e'
-const LOG_FILTER_FORMAT = '%an%x00%aI%x1e'
+const LOG_FILTER_FORMAT = '%an%x00%ae%x00%aI%x1e'
 const OTHER_AUTHORS_KEY = '__other__'
+
+interface AuthorStat {
+  count: number
+  emails: Set<string>
+  ownEmails: Set<string>
+  latestTs: number
+  latestDate: string
+  mergedFrom: Set<string>
+  mergedDetails: Map<string, Set<string>>
+}
 
 function parseStringArrayQuery(raw?: string): string[] {
   if (!raw) return []
@@ -27,31 +37,89 @@ function parseStringArrayQuery(raw?: string): string[] {
   return []
 }
 
-function buildAuthorFilterSummary(counts: Map<string, number>) {
-  const sorted = [...counts.entries()].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>) {
+  const sorted = [...statsMap.entries()].toSorted((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+  const allAuthors = sorted.map(([author, stat]) => {
+    const emails = [...stat.emails].toSorted()
+    const ownEmails = [...stat.ownEmails].toSorted()
+    const mergedFrom = [...stat.mergedFrom].toSorted()
+    const mergedDetails = [...stat.mergedDetails.entries()]
+      .toSorted((a, b) => a[0].localeCompare(b[0]))
+      .map(([name, detailEmails]) => ({
+        name,
+        emails: [...detailEmails].toSorted(),
+      }))
+    const item: {
+      key: string
+      label: string
+      count: number
+      title: string
+      emails: string[]
+      ownEmails?: string[]
+      latestDate?: string
+      latestTs?: number
+      mergedFrom?: string[]
+      mergedDetails?: { name: string; emails: string[] }[]
+    } = {
+      key: author,
+      label: author,
+      count: stat.count,
+      title: `${author}（${stat.count} 次提交）`,
+      emails,
+    }
+    if (ownEmails.length > 0) item.ownEmails = ownEmails
+    if (stat.latestDate) item.latestDate = stat.latestDate
+    if (stat.latestTs > 0) item.latestTs = stat.latestTs
+    if (mergedFrom.length > 0) item.mergedFrom = mergedFrom
+    if (mergedDetails.length > 0) item.mergedDetails = mergedDetails
+    return item
+  })
+
+  const emailToAuthors = new Map<string, Set<string>>()
+  for (const [author, stat] of statsMap.entries()) {
+    for (const email of stat.emails) {
+      let bucket = emailToAuthors.get(email)
+      if (!bucket) {
+        bucket = new Set()
+        emailToAuthors.set(email, bucket)
+      }
+      bucket.add(author)
+    }
+  }
+
+  const duplicateGroups = [...emailToAuthors.entries()]
+    .filter(([, names]) => names.size > 1)
+    .map(([email, names]) => {
+      const members = [...names]
+        .map((name) => {
+          const stat = statsMap.get(name)!
+          return {
+            name,
+            count: stat.count,
+            latestDate: stat.latestDate,
+            latestTs: stat.latestTs,
+          }
+        })
+        .toSorted((a, b) => b.count - a.count || b.latestTs - a.latestTs || a.name.localeCompare(b.name))
+      return { email, members }
+    })
+    .toSorted((a, b) => b.members.length - a.members.length || a.email.localeCompare(b.email))
+
   if (sorted.length <= 10) {
     return {
-      authors: sorted.map(([author, count]) => ({
-        key: author,
-        label: author,
-        count,
-        title: `${author}（${count} 次提交）`,
-      })),
+      authors: allAuthors,
+      allAuthors,
       topAuthors: sorted.map(([author]) => author),
+      duplicateGroups,
     }
   }
 
   const topNine = sorted.slice(0, 9)
   const rest = sorted.slice(9)
-  const restCount = rest.reduce((sum, [, count]) => sum + count, 0)
+  const restCount = rest.reduce((sum, [, stat]) => sum + stat.count, 0)
   return {
     authors: [
-      ...topNine.map(([author, count]) => ({
-        key: author,
-        label: author,
-        count,
-        title: `${author}（${count} 次提交）`,
-      })),
+      ...allAuthors.slice(0, 9),
       {
         key: OTHER_AUTHORS_KEY,
         label: '其他人',
@@ -59,7 +127,9 @@ function buildAuthorFilterSummary(counts: Map<string, number>) {
         title: `其他 ${rest.length} 位作者（${restCount} 次提交）`,
       },
     ],
+    allAuthors,
     topAuthors: topNine.map(([author]) => author),
+    duplicateGroups,
   }
 }
 
@@ -101,7 +171,9 @@ export function registerCommitRoutes(server: FastifyInstance) {
   )
 
   server.get<{ Querystring: { project?: string; ref?: string } }>('/api/log/filters', async (request) => {
-    const base = resolveProject(request.query.project).projectPath
+    const projectSetting = resolveProject(request.query.project)
+    const base = projectSetting.projectPath
+    const authorAliases = projectSetting.authorAliases ?? {}
     const args = ['log', '--no-color', `--pretty=format:${LOG_FILTER_FORMAT}`]
     if (request.query.ref) args.push(assertRef(request.query.ref))
 
@@ -114,13 +186,16 @@ export function registerCommitRoutes(server: FastifyInstance) {
         total: 0,
         allToday: true,
         authors: [],
+        allAuthors: [],
         topAuthors: [],
         years: [],
         quarterCounts: {},
+        authorAliases,
+        duplicateGroups: [],
       })
     }
 
-    const authorCounts = new Map<string, number>()
+    const authorStats = new Map<string, AuthorStat>()
     const quarterCounts: Record<string, number> = {}
     const todayStr = new Date().toDateString()
     let allToday = true
@@ -131,11 +206,36 @@ export function registerCommitRoutes(server: FastifyInstance) {
     for (const record of result.stdout.split('\u001E')) {
       if (record.trim() === '') continue
       total += 1
-      const [rawAuthor = '', rawDate = ''] = record.split('\0')
-      const author = rawAuthor.trim() || '未知作者'
-      authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1)
+      const [rawAuthor = '', rawEmail = '', rawDate = ''] = record.split('\0')
+      const originalAuthor = rawAuthor.trim() || '未知作者'
+      const canonicalAuthor = resolveAuthorAlias(originalAuthor, authorAliases)
+      const email = rawEmail.trim().toLowerCase()
+      const dateStr = rawDate.trim()
+      const ts = Date.parse(dateStr)
 
-      const ts = Date.parse(rawDate.trim())
+      let stat = authorStats.get(canonicalAuthor)
+      if (!stat) {
+        stat = { count: 0, emails: new Set(), ownEmails: new Set(), latestTs: 0, latestDate: '', mergedFrom: new Set(), mergedDetails: new Map() }
+        authorStats.set(canonicalAuthor, stat)
+      }
+      stat.count += 1
+      if (email) stat.emails.add(email)
+      if (originalAuthor === canonicalAuthor) {
+        if (email) stat.ownEmails.add(email)
+      } else {
+        stat.mergedFrom.add(originalAuthor)
+        let detailEmails = stat.mergedDetails.get(originalAuthor)
+        if (!detailEmails) {
+          detailEmails = new Set()
+          stat.mergedDetails.set(originalAuthor, detailEmails)
+        }
+        if (email) detailEmails.add(email)
+      }
+      if (!Number.isNaN(ts) && ts >= stat.latestTs) {
+        stat.latestTs = ts
+        stat.latestDate = dateStr
+      }
+
       if (Number.isNaN(ts)) continue
       const d = new Date(ts)
       if (d.toDateString() !== todayStr) allToday = false
@@ -152,16 +252,43 @@ export function registerCommitRoutes(server: FastifyInstance) {
       for (let y = minYear; y <= maxYear; y++) years.push(y)
     }
 
-    const { authors, topAuthors } = buildAuthorFilterSummary(authorCounts)
+    const { authors, allAuthors, topAuthors, duplicateGroups } = buildAuthorFilterSummary(authorStats)
     return ok({
       total,
       allToday,
       authors,
+      allAuthors,
       topAuthors,
       years,
       quarterCounts,
+      authorAliases,
+      duplicateGroups,
     })
   })
+
+  server.put<{ Body: { project?: string; aliases: Record<string, string> } }>(
+    '/api/log/author-aliases',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            aliases: {
+              type: 'object',
+              additionalProperties: { type: 'string' },
+            },
+          },
+          required: ['aliases'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const saved = updateProjectAuthorAliases(request.body.project, request.body.aliases)
+      return ok({ authorAliases: saved })
+    },
+  )
 
   server.get<{
     Querystring: {
@@ -175,7 +302,9 @@ export function registerCommitRoutes(server: FastifyInstance) {
       topAuthors?: string
     }
   }>('/api/log', async (request) => {
-    const base = resolveProject(request.query.project).projectPath
+    const projectSetting = resolveProject(request.query.project)
+    const base = projectSetting.projectPath
+    const authorAliases = projectSetting.authorAliases ?? {}
     const size = Math.min(Math.max(Number(request.query.size) || 30, 1), 200)
     const skip = Math.max(Number(request.query.skip) || 0, 0)
     const selectedAuthors = parseStringArrayQuery(request.query.authors)
@@ -200,13 +329,15 @@ export function registerCommitRoutes(server: FastifyInstance) {
       .filter((record) => record.trim() !== '')
       .map((record) => {
         const [rawHash, short, author, date, subject, refs] = record.split('\0')
-        return { hash: rawHash.trim(), short: short.trim(), author, date, subject, refs: refs ?? '' }
+        const rawName = author.trim() || '未知作者'
+        const canonicalAuthor = resolveAuthorAlias(rawName, authorAliases)
+        return { hash: rawHash.trim(), short: short.trim(), author: canonicalAuthor, date, subject, refs: refs ?? '' }
       })
 
     if (selectedAuthors.length > 0) {
       const includeOther = selectedAuthors.includes(OTHER_AUTHORS_KEY)
       entries = entries.filter((entry) => {
-        const author = entry.author.trim() || '未知作者'
+        const author = entry.author
         if (selectedAuthors.includes(author)) return true
         return includeOther && !topAuthors.has(author)
       })

@@ -275,6 +275,9 @@ function App() {
           onStashPop={actions.stashPop}
           onStashDrop={actions.stashDrop}
           onReset={actions.resetTo}
+          onRefreshLog={() => {
+            refreshAll(true)
+          }}
         />
         <main className="main">
           {selectedCommitHash ? (

@@ -69,20 +69,46 @@ export interface CommitEntry {
   refs: string
 }
 
+export interface MergedAuthorDetail {
+  name: string
+  emails: string[]
+}
+
 export interface LogFilterItem {
   key: string
   label: string
   count: number
   title?: string
+  emails?: string[]
+  ownEmails?: string[]
+  latestDate?: string
+  latestTs?: number
+  mergedFrom?: string[]
+  mergedDetails?: MergedAuthorDetail[]
+}
+
+export interface AuthorDuplicateMember {
+  name: string
+  count: number
+  latestDate: string
+  latestTs: number
+}
+
+export interface AuthorDuplicateGroup {
+  email: string
+  members: AuthorDuplicateMember[]
 }
 
 export interface LogFilterSummary {
   total: number
   allToday: boolean
   authors: LogFilterItem[]
+  allAuthors: LogFilterItem[]
   topAuthors: string[]
   years: number[]
   quarterCounts: Record<string, number>
+  authorAliases: Record<string, string>
+  duplicateGroups: AuthorDuplicateGroup[]
 }
 
 export interface CommandLogEntry {

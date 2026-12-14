@@ -11,6 +11,7 @@ export interface ProjectSetting {
   languages: string[]
   lang: string
   addedAt?: string
+  authorAliases?: Record<string, string>
 }
 
 const DEFAULT_HOME = path.join(os.homedir(), '.lyrieek-git')
@@ -87,4 +88,50 @@ export function selectProject(name: string): ProjectSetting | null {
   if (!found) return null
   saveProjects(projects)
   return found
+}
+
+export function resolveAuthorAlias(author: string, aliases?: Record<string, string>): string {
+  if (!aliases) return author
+  let current = author
+  const visited = new Set<string>([current])
+  while (Object.hasOwn(aliases, current)) {
+    const next = aliases[current]?.trim()
+    if (!next || visited.has(next)) break
+    visited.add(next)
+    current = next
+  }
+  return current
+}
+
+export function normalizeAuthorAliases(raw: Record<string, string>): Record<string, string> {
+  const cleaned: Record<string, string> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    const k = key.trim()
+    const v = value.trim()
+    if (!k || !v || k === v) continue
+    cleaned[k] = v
+  }
+  const flattened: Record<string, string> = {}
+  for (const key of Object.keys(cleaned)) {
+    const target = resolveAuthorAlias(key, cleaned)
+    if (target && target !== key) flattened[key] = target
+  }
+  return flattened
+}
+
+export function updateProjectAuthorAliases(projectName: string | undefined, aliases: Record<string, string>): Record<string, string> {
+  const projects = loadProjects()
+  const targetProject = projectName
+    ? projects.find((project) => project.name === projectName)
+    : (projects.find((project) => project.selected) ?? projects[0])
+  if (!targetProject) throw new HttpError(404, `Unknown project: ${projectName ?? ''}`)
+
+  const normalized = normalizeAuthorAliases(aliases)
+  if (Object.keys(normalized).length > 0) {
+    targetProject.authorAliases = normalized
+  } else {
+    delete targetProject.authorAliases
+  }
+  saveProjects(projects)
+  return normalized
 }

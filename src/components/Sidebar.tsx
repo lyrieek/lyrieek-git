@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as api from '../api'
+import AuthorFilterModal from './AuthorFilterModal'
 import BranchPanel from './BranchPanel'
 import ChangesPanel, { buildExtensionFilter } from './ChangesPanel'
 import CommandLogPanel, { type CommandTimeFilter } from './CommandLogPanel'
@@ -49,6 +50,7 @@ interface SidebarProps {
   onStashPop: (ref: string) => void
   onStashDrop: (ref: string) => void
   onReset: (mode: 'soft' | 'mixed' | 'hard', ref: string, force: boolean) => void
+  onRefreshLog?: () => void
 }
 
 const SEARCH_PLACEHOLDERS: Record<Tab, string> = {
@@ -151,10 +153,12 @@ export default function Sidebar(props: SidebarProps) {
   const [logFiltersLoading, setLogFiltersLoading] = useState(false)
   const [filteredLog, setFilteredLog] = useState<CommitEntry[] | null>(null)
   const [filteredLogLoading, setFilteredLogLoading] = useState(false)
+  const [authorModalOpen, setAuthorModalOpen] = useState(false)
   const filterRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setFilterAnchor(null)
+    setAuthorModalOpen(false)
   }, [tab])
 
   useEffect(() => {
@@ -162,6 +166,7 @@ export default function Sidebar(props: SidebarProps) {
     setHistoryFilter(null)
     setLogFilters(null)
     setFilteredLog(null)
+    setAuthorModalOpen(false)
   }, [project])
 
   useEffect(() => {
@@ -182,7 +187,7 @@ export default function Sidebar(props: SidebarProps) {
       .then((summary) => {
         if (cancelled) return
         setLogFilters(summary)
-        const validAuthors = new Set(summary.authors.map((item) => item.key))
+        const validAuthors = new Set([...summary.authors, ...(summary.allAuthors ?? [])].map((item) => item.key))
         setSelectedAuthors((prev) => {
           const next = prev.filter((author) => validAuthors.has(author))
           return next.length === prev.length ? prev : next
@@ -200,6 +205,23 @@ export default function Sidebar(props: SidebarProps) {
   }, [tab, project, log])
 
   const hasActiveLogFilter = historyFilter !== null || selectedAuthors.length > 0
+
+  async function handleSaveAuthorAliases(nextAliases: Record<string, string>) {
+    if (!project) return
+    await api.saveAuthorAliases(project, nextAliases)
+    const summary = await api.fetchLogFilters(project)
+    setLogFilters(summary)
+    const validAuthors = new Set([...summary.authors, ...(summary.allAuthors ?? [])].map((item) => item.key))
+    setSelectedAuthors((prev) => {
+      const mapped = new Set<string>()
+      for (const author of prev) {
+        const target = nextAliases[author] ?? author
+        if (validAuthors.has(target)) mapped.add(target)
+      }
+      return [...mapped]
+    })
+    props.onRefreshLog?.()
+  }
 
   useEffect(() => {
     if (tab !== 'log' || !project || !hasActiveLogFilter) {
@@ -311,6 +333,10 @@ export default function Sidebar(props: SidebarProps) {
                   historyFilter={historyFilter}
                   onChangeExtensions={setSelectedExtensions}
                   onChangeAuthors={setSelectedAuthors}
+                  onOpenAuthorSettings={() => {
+                    setFilterAnchor(null)
+                    setAuthorModalOpen(true)
+                  }}
                   onSelectCommandTime={setCommandTimeFilter}
                   onSelectHistoryFilter={setHistoryFilter}
                   onClose={() => setFilterAnchor(null)}
@@ -397,6 +423,18 @@ export default function Sidebar(props: SidebarProps) {
           onCommit={props.onCommit}
         />
       ) : null}
+
+      <AuthorFilterModal
+        open={authorModalOpen}
+        authors={logFilters?.allAuthors ?? logFilters?.authors ?? []}
+        duplicateGroups={logFilters?.duplicateGroups ?? []}
+        authorAliases={logFilters?.authorAliases ?? {}}
+        loading={logFiltersLoading}
+        selected={selectedAuthors}
+        onChange={setSelectedAuthors}
+        onSaveAliases={handleSaveAuthorAliases}
+        onClose={() => setAuthorModalOpen(false)}
+      />
     </aside>
   )
 }
