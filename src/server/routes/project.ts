@@ -336,7 +336,9 @@ function registerProjectManageRoutes(server: FastifyInstance) {
     }
     return ok({ projectPath: base, platform: process.platform, remoteWeb })
   })
+}
 
+function registerGitConfigRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string; global?: string; scope?: string } }>('/api/config', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     const args = ['config', '-l']
@@ -483,5 +485,6 @@ export function registerProjectRoutes(server: FastifyInstance) {
   registerProjectCrudRoutes(server)
   registerProjectFsRoutes(server)
   registerProjectManageRoutes(server)
+  registerGitConfigRoutes(server)
   registerConfigEnvRoutes(server)
 }

@@ -30,7 +30,7 @@ function parseRemotes(output: string): RemoteEntry[] {
   return [...remotes.values()]
 }
 
-export function registerRemoteRoutes(server: FastifyInstance) {
+function registerRemoteCrudRoutes(server: FastifyInstance) {
   server.get<{ Querystring: { project?: string } }>('/api/remote', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     const result = await runGit(['remote', '-v'], { cwd: base })
@@ -121,7 +121,9 @@ export function registerRemoteRoutes(server: FastifyInstance) {
       return ok(parseRemotes(result.stdout))
     },
   )
+}
 
+function registerRemoteSyncRoutes(server: FastifyInstance) {
   server.post<{ Body: { project?: string; remote?: string; prune?: boolean } }>(
     '/api/remote/fetch',
     {
@@ -210,4 +212,9 @@ export function registerRemoteRoutes(server: FastifyInstance) {
       return ok({ stdout: result.stdout, stderr: result.stderr })
     },
   )
+}
+
+export function registerRemoteRoutes(server: FastifyInstance) {
+  registerRemoteCrudRoutes(server)
+  registerRemoteSyncRoutes(server)
 }

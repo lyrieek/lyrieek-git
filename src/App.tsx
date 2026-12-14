@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import * as api from './api'
 import AppModals from './components/AppModals'
-import CommitDiffPane, { type CommitStatusBarData } from './components/CommitDiffPane'
+import CommitDiffPane from './components/CommitDiffPane'
 import DiffPane from './components/DiffPane'
 import ProjectPickerModal from './components/ProjectPickerModal'
 import RepoStatsModal from './components/RepoStatsModal'
@@ -9,9 +9,10 @@ import SettingsModal from './components/SettingsModal'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import Toolbar from './components/Toolbar'
-import type { CommitEntry, DiffFileStats, FileChange, FileLastCommit, Project, ProjectMeta, Tab } from './types'
+import type { CommitEntry, Project, ProjectMeta, Tab } from './types'
 import { useAutoRefresh } from './use-auto-refresh'
 import { useCommitSwitch } from './use-commit-switch'
+import { useDiffSelection } from './use-diff-selection'
 import { messageOf, useRepoData } from './use-repo-data'
 import { useTheme } from './use-theme'
 import { useWorkspaceActions } from './use-workspace-actions'
@@ -64,68 +65,111 @@ function useProjectBootstrap(setError: (error: string | null) => void) {
   return { projects, setProjects, project, setProject, projectMeta }
 }
 
-function computeDiffDelta(diff: string, raw: boolean): { additions: number; deletions: number } | null {
-  if (!diff) return null
-  if (raw) {
-    const lines = diff.split('\n')
-    if (lines.length > 0 && lines.at(-1) === '') lines.pop()
-    return { additions: lines.length, deletions: 0 }
+function buildSidebarProps(
+  project: string,
+  tab: Tab,
+  onTab: (tab: Tab) => void,
+  repo: ReturnType<typeof useRepoData>,
+  projectMeta: ProjectMeta | null,
+  view: ReturnType<typeof useDiffSelection>,
+  actions: ReturnType<typeof useWorkspaceActions>,
+  commitSwitch: ReturnType<typeof useCommitSwitch>,
+  onRefreshLog: () => void,
+) {
+  return {
+    project,
+    tab,
+    onTab,
+    busy: repo.busy,
+    data: {
+      status: repo.status,
+      branches: repo.branches,
+      log: repo.log,
+      commands: repo.commands,
+      stashes: repo.stashes,
+      meta: projectMeta,
+    },
+    selection: {
+      path: view.selected?.path ?? '',
+      staged: view.selected?.staged ?? false,
+      commitHash: view.selectedCommitHash,
+    },
+    commit: {
+      message: actions.message,
+      signOff: actions.signOff,
+      gpg: actions.gpg,
+      force: actions.force,
+      onChangeMessage: actions.setMessage,
+      onSignOff: actions.setSignOff,
+      onGpg: actions.setGpg,
+      onForce: actions.setForce,
+      onCommit: actions.submitCommit,
+    },
+    changesActions: {
+      onSelect: actions.openDiff,
+      onToggle: actions.toggleStage,
+      onStageAll: actions.stageAll,
+      onUndo: actions.undoStage,
+      onHide: actions.hidePath,
+      onDeleteFile: actions.setDeleteTarget,
+    },
+    branchActions: {
+      onSwitch: actions.switchBranch,
+      onCreate: actions.createBranch,
+      onDelete: actions.deleteBranch,
+    },
+    logActions: {
+      onSelectCommit: (entry: CommitEntry) => view.setSelectedCommitHash(entry.hash),
+      onSwitchToCommit: commitSwitch.requestSwitchToCommit,
+      onRefreshLog,
+    },
+    extraActions: {
+      onReset: actions.resetTo,
+      onStashPush: actions.stashPush,
+      onStashApply: actions.stashApply,
+      onStashPop: actions.stashPop,
+      onStashDrop: actions.stashDrop,
+    },
   }
-  let additions = 0
-  let deletions = 0
-  let inHunk = false
-  for (const line of diff.split('\n')) {
-    if (line.startsWith('@@ ')) {
-      inHunk = true
-      continue
-    }
-    if (!inHunk) continue
-    if (line.startsWith('+')) additions++
-    else if (line.startsWith('-')) deletions++
-  }
-  return { additions, deletions }
 }
 
 function App() {
-  const [selected, setSelected] = useState<FileChange | null>(null)
-  const [selectedCommitHash, setSelectedCommitHash] = useState('')
-  const [diff, setDiff] = useState('')
-  const [diffStats, setDiffStats] = useState<DiffFileStats | null>(null)
-  const [selectedLine, setSelectedLine] = useState<number | null>(null)
-  const [fileLastCommit, setFileLastCommit] = useState<FileLastCommit | null>(null)
-  const [commitStatusBar, setCommitStatusBar] = useState<CommitStatusBarData | null>(null)
-  const [raw, setRaw] = useState(false)
-  const [diffLoading, setDiffLoading] = useState(false)
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
-  const [projectDraft, setProjectDraft] = useState('')
-  const { status, branches, log, commands, hidden, stashes, remotes, repoSize, repoExtras, busy, refreshing, error, setError, setBusy, refresh } =
-    useRepoData(projectDraft)
-  const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError)
 
-  useEffect(() => {
-    setProjectDraft(project)
-  }, [project])
-  const commitSwitch = useCommitSwitch({ project, status, hiddenCount: hidden.length, setBusy, setError, refresh })
+  const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError)
+  const repo = useRepoData(project, setError)
+  const view = useDiffSelection(project, repo.status)
+  const commitSwitch = useCommitSwitch({
+    project,
+    status: repo.status,
+    hiddenCount: repo.hidden.length,
+    setBusy: repo.setBusy,
+    setError,
+    refresh: repo.refresh,
+  })
   const actions = useWorkspaceActions({
     project,
-    selected,
-    setSelected,
-    setSelectedCommitHash,
-    setDiff,
-    setDiffStats,
-    setRaw,
-    setDiffLoading,
-    setBusy,
+    selected: view.selected,
+    setSelected: view.setSelected,
+    setSelectedCommitHash: view.setSelectedCommitHash,
+    setDiff: view.setDiff,
+    setDiffStats: view.setDiffStats,
+    setRaw: view.setRaw,
+    setDiffLoading: view.setDiffLoading,
+    setBusy: repo.setBusy,
     setError,
-    refresh,
+    refresh: repo.refresh,
   })
 
   const { reloadDiff } = actions
+  const { refresh } = repo
+  const { selected, selectedCommitHash } = view
 
   const refreshAll = useCallback(
     async (silent = false) => {
@@ -139,81 +183,35 @@ function App() {
   )
 
   useAutoRefresh({
-    enabled: Boolean(project) && !busy && !refreshing && !pickerOpen && !settingsOpen && !statsOpen,
+    enabled: Boolean(project) && !repo.busy && !repo.refreshing && !pickerOpen && !settingsOpen && !statsOpen,
     onRefresh: () => refreshAll(true),
   })
 
-  useEffect(() => {
-    if (!selected) return
-    const next = status?.changes.find((change) => change.path === selected.path && change.staged === selected.staged)
-    if (!next) setSelected(null)
-    else if (next !== selected) setSelected(next)
-  }, [status, selected])
-
-  useEffect(() => {
-    if (!selected) {
-      setDiff('')
-      setDiffStats(null)
-      setSelectedLine(null)
-      setFileLastCommit(null)
-      setRaw(false)
-    }
-  }, [selected])
-
-  useEffect(() => {
-    if (!project || !selected || selectedCommitHash || selected.kind === 'untracked') {
-      setFileLastCommit(null)
-      return
-    }
-    let cancelled = false
-    api
-      .fetchFileLastCommit(project, selected.path)
-      .then((res) => {
-        if (!cancelled) setFileLastCommit(res)
-      })
-      .catch(() => {
-        if (!cancelled) setFileLastCommit(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [project, selected, selectedCommitHash])
-
-  const diffDelta = useMemo(() => computeDiffDelta(diff, raw), [diff, raw])
-
-  useEffect(() => {
-    if (!selectedCommitHash) setCommitStatusBar(null)
-  }, [selectedCommitHash])
-
-  const rightStatus = selectedCommitHash ? commitStatusBar : selected ? { diffStats, diffDelta, selectedLine, fileLastCommit } : null
-
   function chooseProject(name: string) {
     setProject(name)
-    setSelectedCommitHash('')
-    setSelected(null)
+    view.setSelectedCommitHash('')
+    view.setSelected(null)
     api.selectProject(name).catch((err: unknown) => setError(messageOf(err)))
   }
 
-  function selectCommit(entry: CommitEntry) {
-    setSelectedCommitHash(entry.hash)
-  }
+  const sidebarProps = buildSidebarProps(project, tab, setTab, repo, projectMeta, view, actions, commitSwitch, () => {
+    refreshAll(true)
+  })
 
   return (
     <div className="app">
       <Toolbar
         projects={projects}
         project={project}
-        status={status}
-        branches={branches}
-        hidden={hidden}
-        busy={busy}
-        refreshing={refreshing}
+        status={repo.status}
+        branches={repo.branches}
+        hidden={repo.hidden}
+        busy={repo.busy}
+        refreshing={repo.refreshing}
         onProject={chooseProject}
         onOpenProjectPicker={() => setPickerOpen(true)}
         onSwitchBranch={actions.switchBranch}
-        onRefresh={() => {
-          refreshAll(false)
-        }}
+        onRefresh={() => refreshAll(false)}
         onFetch={() => actions.remote('fetch')}
         onPull={() => actions.remote('pull')}
         onPush={() => actions.remote('push')}
@@ -236,62 +234,25 @@ function App() {
       ) : null}
 
       <div className="workspace">
-        <Sidebar
-          project={projectDraft}
-          tab={tab}
-          status={status}
-          branches={branches}
-          log={log}
-          commands={commands}
-          stashes={stashes}
-          meta={projectMeta}
-          selectedPath={selected?.path ?? ''}
-          selectedStaged={selected?.staged ?? false}
-          selectedCommitHash={selectedCommitHash}
-          busy={busy}
-          message={actions.message}
-          signOff={actions.signOff}
-          gpg={actions.gpg}
-          force={actions.force}
-          onTab={setTab}
-          onSelect={actions.openDiff}
-          onSelectCommit={selectCommit}
-          onSwitchToCommit={commitSwitch.requestSwitchToCommit}
-          onToggle={actions.toggleStage}
-          onStageAll={actions.stageAll}
-          onUndo={actions.undoStage}
-          onHide={actions.hidePath}
-          onDeleteFile={actions.setDeleteTarget}
-          onSwitch={actions.switchBranch}
-          onCreate={actions.createBranch}
-          onDelete={actions.deleteBranch}
-          onChangeMessage={actions.setMessage}
-          onSignOff={actions.setSignOff}
-          onGpg={actions.setGpg}
-          onForce={actions.setForce}
-          onCommit={actions.submitCommit}
-          onStashPush={actions.stashPush}
-          onStashApply={actions.stashApply}
-          onStashPop={actions.stashPop}
-          onStashDrop={actions.stashDrop}
-          onReset={actions.resetTo}
-          onRefreshLog={() => {
-            refreshAll(true)
-          }}
-        />
+        <Sidebar {...sidebarProps} />
         <main className="main">
-          {selectedCommitHash ? (
-            <CommitDiffPane project={project} meta={projectMeta} commitHash={selectedCommitHash} onActiveFileStatsChange={setCommitStatusBar} />
+          {view.selectedCommitHash ? (
+            <CommitDiffPane
+              project={project}
+              meta={projectMeta}
+              commitHash={view.selectedCommitHash}
+              onActiveFileStatsChange={view.setCommitStatusBar}
+            />
           ) : (
             <DiffPane
               project={project}
               meta={projectMeta}
-              refForWeb={status?.branch ?? status?.oid ?? 'HEAD'}
-              file={selected?.path ?? ''}
-              diff={diff}
-              raw={raw}
-              loading={diffLoading}
-              onSelectLine={setSelectedLine}
+              refForWeb={repo.status?.branch ?? repo.status?.oid ?? 'HEAD'}
+              file={view.selected?.path ?? ''}
+              diff={view.diff}
+              raw={view.raw}
+              loading={view.diffLoading}
+              onSelectLine={view.setSelectedLine}
             />
           )}
         </main>
@@ -299,23 +260,21 @@ function App() {
 
       <StatusBar
         project={project}
-        status={status}
-        remotes={remotes}
-        busy={busy}
-        stashCount={stashes.length}
-        repoSize={repoSize}
-        repoExtras={repoExtras}
-        showDiffStats={Boolean(rightStatus)}
-        diffStats={rightStatus?.diffStats ?? null}
-        diffDelta={rightStatus?.diffDelta ?? null}
-        selectedLine={rightStatus?.selectedLine ?? null}
-        fileLastCommit={rightStatus?.fileLastCommit ?? null}
+        status={repo.status}
+        remotes={repo.remotes}
+        busy={repo.busy}
+        stashCount={repo.stashes.length}
+        repoSize={repo.repoSize}
+        repoExtras={repo.repoExtras}
+        showDiffStats={Boolean(view.rightStatus)}
+        diffStats={view.rightStatus?.diffStats ?? null}
+        diffDelta={view.rightStatus?.diffDelta ?? null}
+        selectedLine={view.rightStatus?.selectedLine ?? null}
+        fileLastCommit={view.rightStatus?.fileLastCommit ?? null}
         onFetch={() => actions.remote('fetch')}
         onPull={() => actions.remote('pull')}
         onPush={() => actions.remote('push')}
-        onRemoteAdded={() => {
-          refreshAll(false)
-        }}
+        onRemoteAdded={() => refreshAll(false)}
         onOpenStats={() => setStatsOpen(true)}
       />
 
@@ -333,12 +292,12 @@ function App() {
 
       <SettingsModal open={settingsOpen} project={project} platform={projectMeta?.platform} onClose={() => setSettingsOpen(false)} />
 
-      <RepoStatsModal open={statsOpen} project={project} repoSize={repoSize} onClose={() => setStatsOpen(false)} />
+      <RepoStatsModal open={statsOpen} project={project} repoSize={repo.repoSize} onClose={() => setStatsOpen(false)} />
 
       <AppModals
         stashPromptEntry={commitSwitch.stashPromptEntry}
-        status={status}
-        hiddenCount={hidden.length}
+        status={repo.status}
+        hiddenCount={repo.hidden.length}
         onCloseStashPrompt={() => commitSwitch.setStashPromptEntry(null)}
         onConfirmSwitch={commitSwitch.confirmSwitchToCommit}
         deleteTarget={actions.deleteTarget}

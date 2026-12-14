@@ -1,69 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { MenuIcon } from './ContextMenuIcons'
 import Tooltip from './Tooltip'
+import { buildExtensionFilter, getFileExtensionKey, OTHER_EXTENSIONS_KEY } from '../sidebar-filters'
 import type { FileChange, RepoStatus } from '../types'
 
-export const OTHER_EXTENSIONS_KEY = '__other__'
-const NO_EXTENSION_KEY = '__none__'
-
-export interface ExtensionFilterOption {
-  key: string
-  label: string
-  count: number
-}
-
-export function getFileExtensionKey(path: string): string {
-  const normalized = path.replaceAll('\\', '/')
-  const base = normalized.slice(normalized.lastIndexOf('/') + 1)
-  const dot = base.lastIndexOf('.')
-  if (dot <= 0) return NO_EXTENSION_KEY
-  return base.slice(dot).toLowerCase()
-}
-
-export function buildExtensionFilter(changes: FileChange[]): {
-  options: ExtensionFilterOption[]
-  topKeys: Set<string>
-} {
-  const counts = new Map<string, number>()
-  for (const change of changes) {
-    const ext = getFileExtensionKey(change.path)
-    counts.set(ext, (counts.get(ext) ?? 0) + 1)
-  }
-
-  const sorted = [...counts.entries()].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-
-  if (sorted.length <= 10) {
-    return {
-      options: sorted.map(([key, count]) => ({
-        key,
-        label: key === NO_EXTENSION_KEY ? '无扩展名' : key,
-        count,
-      })),
-      topKeys: new Set(sorted.map(([key]) => key)),
-    }
-  }
-
-  const topNine = sorted.slice(0, 9)
-  const rest = sorted.slice(9)
-  const restCount = rest.reduce((sum, [, count]) => sum + count, 0)
-  return {
-    options: [
-      ...topNine.map(([key, count]) => ({
-        key,
-        label: key === NO_EXTENSION_KEY ? '无扩展名' : key,
-        count,
-      })),
-      {
-        key: OTHER_EXTENSIONS_KEY,
-        label: '其他扩展名',
-        count: restCount,
-      },
-    ],
-    topKeys: new Set(topNine.map(([key]) => key)),
-  }
-}
-
-export function matchesExtensionFilter(change: FileChange, selectedExtensions: string[], topKeys: Set<string>): boolean {
+function matchesExtensionFilter(change: FileChange, selectedExtensions: string[], topKeys: Set<string>): boolean {
   if (selectedExtensions.length === 0) return true
   const ext = getFileExtensionKey(change.path)
   if (selectedExtensions.includes(ext)) return true

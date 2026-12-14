@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { MenuIcon } from './ContextMenuIcons'
 import type { CommitEntry, ProjectMeta } from '../types'
 
-export type HistoryFilter = { kind: 'time'; value: '3m' | '3m-30m' | '30m+' } | { kind: 'quarter'; year: number; quarter: 1 | 2 | 3 | 4 }
-
 function shortDate(value: string): string {
   return value.slice(0, 19).replace('T', ' ')
 }

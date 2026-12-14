@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
+import type { CommandTimeFilter } from '../sidebar-filters'
 import type { CommandLogEntry } from '../types'
-
-export type CommandTimeFilter = '3m' | '3m-30m' | '30m+'
 
 function formatTime(value: string): string {
   const date = new Date(value)

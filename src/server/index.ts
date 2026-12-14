@@ -9,6 +9,7 @@ import { PathError } from './lib/paths.js'
 import { registerBranchRoutes } from './routes/branch.js'
 import { registerCommandLogRoutes } from './routes/command-log.js'
 import { registerCommitRoutes } from './routes/commit.js'
+import { registerLogRoutes } from './routes/log.js'
 import { registerProjectRoutes } from './routes/project.js'
 import { registerRemoteRoutes } from './routes/remote.js'
 import { registerSshRoutes } from './routes/ssh.js'
@@ -48,6 +49,7 @@ registerStatusRoutes(server)
 registerStageRoutes(server)
 registerBranchRoutes(server)
 registerCommitRoutes(server)
+registerLogRoutes(server)
 registerRemoteRoutes(server)
 registerSshRoutes(server)
 registerCommandLogRoutes(server)
