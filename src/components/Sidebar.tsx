@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { buildExtensionFilter, type CommandTimeFilter } from '../sidebar-filters'
-import type { BranchInfo, CommandLogEntry, CommitEntry, FileChange, ProjectMeta, RepoStatus, StashEntry, Tab } from '../types'
+import type {
+  BranchInfo,
+  CommandLogEntry,
+  CommitConfigKey,
+  CommitEntry,
+  CommitOptions,
+  FileChange,
+  ProjectMeta,
+  RepoCommitDefaults,
+  RepoIdentity,
+  RepoStatus,
+  StashEntry,
+  Tab,
+} from '../types'
 import { useLogFilter } from '../use-log-filter'
 import AuthorFilterModal from './AuthorFilterModal'
 import BranchPanel from './BranchPanel'
@@ -34,11 +47,15 @@ export interface SidebarProps {
     message: string
     signOff: boolean
     gpg: boolean
-    force: boolean
+    commitDefaults: RepoCommitDefaults | null
+    identity: RepoIdentity | null
+    commitOptions: CommitOptions
+    promotingKey: CommitConfigKey | null
     onChangeMessage: (value: string) => void
     onSignOff: (value: boolean) => void
     onGpg: (value: boolean) => void
-    onForce: (value: boolean) => void
+    onCommitOptions: (next: CommitOptions) => void
+    onPromoteCommitSetting: (key: CommitConfigKey) => void
     onCommit: () => void
   }
   changesActions: {
@@ -340,11 +357,15 @@ export default function Sidebar({
           busy={busy}
           signOff={commit.signOff}
           gpg={commit.gpg}
-          force={commit.force}
+          commitDefaults={commit.commitDefaults}
+          identity={commit.identity}
+          commitOptions={commit.commitOptions}
+          promotingKey={commit.promotingKey}
           onChange={commit.onChangeMessage}
           onSignOff={commit.onSignOff}
           onGpg={commit.onGpg}
-          onForce={commit.onForce}
+          onCommitOptions={commit.onCommitOptions}
+          onPromoteCommitSetting={commit.onPromoteCommitSetting}
           onCommit={commit.onCommit}
         />
       ) : null}

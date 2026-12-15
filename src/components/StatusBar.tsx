@@ -25,6 +25,8 @@ interface StatusBarProps {
   onFetch: () => void
   onPull: () => void
   onPush: () => void
+  force: boolean
+  onForce: (value: boolean) => void
   onRemoteAdded: () => void
   onOpenStats: () => void
 }
@@ -132,6 +134,8 @@ function StatusBarLeft({
   onFetch,
   onPull,
   onPush,
+  force,
+  onForce,
   onRemoteAdded,
   onOpenStats,
 }: {
@@ -145,6 +149,8 @@ function StatusBarLeft({
   onFetch: () => void
   onPull: () => void
   onPush: () => void
+  force: boolean
+  onForce: (value: boolean) => void
   onRemoteAdded: () => void
   onOpenStats: () => void
 }) {
@@ -174,6 +180,8 @@ function StatusBarLeft({
           onFetch={onFetch}
           onPull={onPull}
           onPush={onPush}
+          force={force}
+          onForce={onForce}
           onRemoteAdded={onRemoteAdded}
         />
       ) : null}
@@ -286,6 +294,8 @@ export default function StatusBar({
   onFetch,
   onPull,
   onPush,
+  force,
+  onForce,
   onRemoteAdded,
   onOpenStats,
 }: StatusBarProps) {
@@ -302,6 +312,8 @@ export default function StatusBar({
         onFetch={onFetch}
         onPull={onPull}
         onPush={onPush}
+        force={force}
+        onForce={onForce}
         onRemoteAdded={onRemoteAdded}
         onOpenStats={onOpenStats}
       />

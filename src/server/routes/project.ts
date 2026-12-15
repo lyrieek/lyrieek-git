@@ -11,7 +11,7 @@ import { ok } from '../lib/http.js'
 import { resolveSafe } from '../lib/paths.js'
 import { findProjectIcon } from '../lib/project-icon.js'
 import { parseRemoteWebUrl } from '../lib/remote-web.js'
-import { readRepoStatusExtras } from '../lib/repo-meta.js'
+import { promoteCommitConfigToGlobal, readRepoStatusExtras, type CommitConfigKey } from '../lib/repo-meta.js'
 import { readRepoSize } from '../lib/repo-size.js'
 import { readRepoStats } from '../lib/repo-stats.js'
 import { loadProjects, resolveProject, saveProjects, selectProject, type ProjectSetting } from '../lib/settings.js'
@@ -73,15 +73,38 @@ function registerProjectCrudRoutes(server: FastifyInstance) {
     return ok(await readRepoSize(base))
   })
 
-  server.get<{ Querystring: { project?: string } }>('/api/project/stats', async (request) => {
+  server.get<{ Querystring: { project?: string; trackedOnly?: string } }>('/api/project/stats', async (request) => {
     const base = resolveProject(request.query.project).projectPath
-    return ok(await readRepoStats(base))
+    const trackedOnly = request.query.trackedOnly !== 'false' && request.query.trackedOnly !== '0'
+    return ok(await readRepoStats(base, { trackedOnly }))
   })
 
   server.get<{ Querystring: { project?: string } }>('/api/project/extras', async (request) => {
     const base = resolveProject(request.query.project).projectPath
     return ok(await readRepoStatusExtras(base))
   })
+
+  server.post<{ Body: { project?: string; key: CommitConfigKey } }>(
+    '/api/project/config/promote-global',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            key: { type: 'string', enum: ['commit.gpgsign', 'commit.signoff'] },
+          },
+          required: ['key'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      await promoteCommitConfigToGlobal(base, request.body.key)
+      return ok(await readRepoStatusExtras(base))
+    },
+  )
 
   server.get<{ Querystring: { project?: string } }>('/api/project/icon', async (request, reply) => {
     const base = resolveProject(request.query.project).projectPath

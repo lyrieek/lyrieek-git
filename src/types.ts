@@ -271,10 +271,26 @@ export interface RepoIdentity {
   autocrlf: string | null
 }
 
+export type GitConfigScope = 'local' | 'worktree' | 'global' | 'system' | null
+export type CommitConfigKey = 'commit.gpgsign' | 'commit.signoff'
+
+export interface RepoCommitSetting {
+  enabled: boolean
+  scope: GitConfigScope
+  globalEnabled: boolean | null
+}
+
+export interface RepoCommitDefaults {
+  gpgSign: RepoCommitSetting
+  signOff: RepoCommitSetting
+}
+
 export interface RepoStatusExtras {
   inProgress: RepoInProgress
   lastFetchAt: string | null
   identity: RepoIdentity
+  commitDefaults: RepoCommitDefaults
+  gitVersion: string | null
 }
 
 export interface FileLastCommit {
@@ -291,6 +307,16 @@ export interface DiffFileStats {
   fileSize: number | null
   lineCount: number | null
   eol: LineEndingKind | null
+}
+
+export interface CommitOptions {
+  authorName: string
+  authorEmail: string
+  authorDate: string
+  committerDate: string
+  allowEmpty: boolean
+  amend: boolean
+  noVerify: boolean
 }
 
 export type Tab = 'changes' | 'branches' | 'log' | 'commands'

@@ -2,6 +2,7 @@ import type {
   BranchInfo,
   CommandLogEntry,
   CommandRerunResult,
+  CommitConfigKey,
   CommitEntry,
   CommitFileDiffResult,
   CommitSummaryResult,
@@ -166,12 +167,19 @@ export function fetchRepoSize(project: string): Promise<RepoSize> {
   return request<RepoSize>(`/project/size${query({ project })}`)
 }
 
-export function fetchRepoStats(project: string): Promise<RepoStats> {
-  return request<RepoStats>(`/project/stats${query({ project })}`)
+export function fetchRepoStats(project: string, trackedOnly = true): Promise<RepoStats> {
+  return request<RepoStats>(`/project/stats${query(trackedOnly ? { project } : { project, trackedOnly: 'false' })}`)
 }
 
 export function fetchRepoExtras(project: string): Promise<RepoStatusExtras> {
   return request<RepoStatusExtras>(`/project/extras${query({ project })}`)
+}
+
+export function promoteCommitConfigToGlobal(project: string, key: CommitConfigKey): Promise<RepoStatusExtras> {
+  return request<RepoStatusExtras>('/project/config/promote-global', {
+    method: 'POST',
+    body: JSON.stringify({ project, key }),
+  })
 }
 
 export function fetchFileLastCommit(project: string, path: string): Promise<FileLastCommit | null> {
@@ -224,11 +232,40 @@ export function branchAction(project: string, action: BranchAction, payload: Rec
   return request<unknown>('/branch', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })
 }
 
-export function commitChanges(project: string, message: string, signOff: boolean, gpg: boolean, force = false): Promise<unknown> {
-  return request<unknown>('/commit', { method: 'POST', body: JSON.stringify({ project, message, signOff, gpg, force }) })
+export interface CommitPayloadOptions {
+  authorName?: string
+  authorEmail?: string
+  authorDate?: string
+  committerDate?: string
+  allowEmpty?: boolean
+  amend?: boolean
+  noVerify?: boolean
+}
+
+export function commitChanges(
+  project: string,
+  message: string,
+  signOff: boolean,
+  gpg: boolean,
+  options: CommitPayloadOptions = {},
+): Promise<unknown> {
+  const body: Record<string, unknown> = { project, message, signOff, gpg }
+  if (options.authorName?.trim()) body.authorName = options.authorName.trim()
+  if (options.authorEmail?.trim()) body.authorEmail = options.authorEmail.trim()
+  if (options.authorDate?.trim()) body.authorDate = options.authorDate.trim()
+  if (options.committerDate?.trim()) body.committerDate = options.committerDate.trim()
+  if (options.allowEmpty) body.allowEmpty = true
+  if (options.amend) body.amend = true
+  if (options.noVerify) body.noVerify = true
+  return request<unknown>('/commit', { method: 'POST', body: JSON.stringify(body) })
 }
 
 export type RemoteAction = 'fetch' | 'pull' | 'push'
+
+export interface RemoteActionResult {
+  stdout: string
+  stderr: string
+}
 
 export interface RemoteInfo {
   name: string
@@ -252,8 +289,8 @@ export function removeRemote(project: string, name: string): Promise<RemoteInfo[
   return request<RemoteInfo[]>('/remote', { method: 'DELETE', body: JSON.stringify({ project, name }) })
 }
 
-export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean> = {}): Promise<unknown> {
-  return request<unknown>(`/remote/${action}`, { method: 'POST', body: JSON.stringify({ project, ...options }) })
+export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean> = {}): Promise<RemoteActionResult> {
+  return request<RemoteActionResult>(`/remote/${action}`, { method: 'POST', body: JSON.stringify({ project, ...options }) })
 }
 
 export function fetchGraph(project: string): Promise<{ graph: string }> {

@@ -1,7 +1,7 @@
 import AssumeUnchanged from './AssumeUnchanged'
 import BranchChipPopover from './BranchChipPopover'
 import ProjectSelectPopover from './ProjectSelectPopover'
-import Tooltip from './Tooltip'
+import Tooltip, { type TooltipItem } from './Tooltip'
 import type { BranchInfo, Project, RepoStatus } from '../types'
 
 interface ToolbarProps {
@@ -61,6 +61,61 @@ function RefreshIcon() {
       />
     </svg>
   )
+}
+
+export function FetchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M7 16.5A4 4 0 0 1 6.2 8.6a5 5 0 0 1 9.7-1.6H16a4 4 0 0 1 1 7.87M12 11v8m0 0-3-3m3 3 3-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function PullIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M5 20h14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function PushIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M5 20h14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export const forceItem: TooltipItem = {
+  title: '强制推送（Force）',
+  description: (
+    <>
+      推送时附加 <code>--force-with-lease</code>。为防止误触，<strong>本次推送执行后将自动取消勾选</strong>。
+    </>
+  ),
+  command: 'git push --force-with-lease',
 }
 
 function SettingsIcon() {
@@ -124,14 +179,17 @@ export default function Toolbar({
       </Tooltip>
       <div className="spacer" />
       <AssumeUnchanged paths={hidden} busy={busy} onUnhide={onUnhide} />
-      <button type="button" onClick={onFetch} disabled={busy || !project}>
-        抓取
+      <button type="button" className="toolbar-remote-btn toolbar-fetch-btn" onClick={onFetch} disabled={busy || !project}>
+        <FetchIcon />
+        <span>抓取</span>
       </button>
-      <button type="button" onClick={onPull} disabled={busy || !project}>
-        拉取
+      <button type="button" className="toolbar-remote-btn" onClick={onPull} disabled={busy || !project}>
+        <PullIcon />
+        <span>拉取</span>
       </button>
-      <button type="button" onClick={onPush} disabled={busy || !project}>
-        推送
+      <button type="button" className="toolbar-remote-btn" onClick={onPush} disabled={busy || !project}>
+        <PushIcon />
+        <span>推送</span>
       </button>
       <Tooltip item={{ title: '参数设置' }} side="bottom">
         <button type="button" className="theme-toggle" onClick={onOpenSettings} disabled={!project} aria-label="参数设置" title="参数设置">

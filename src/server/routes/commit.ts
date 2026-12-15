@@ -13,8 +13,23 @@ import { resolveProject } from '../lib/settings.js'
 const COMMIT_TIMEOUT = 120_000
 const MAX_SHOW_BYTES = 1024 * 1024
 
+interface CommitBody {
+  project?: string
+  message: string
+  date?: string
+  authorName?: string
+  authorEmail?: string
+  authorDate?: string
+  committerDate?: string
+  gpg?: boolean
+  signOff?: boolean
+  allowEmpty?: boolean
+  amend?: boolean
+  noVerify?: boolean
+}
+
 export function registerCommitRoutes(server: FastifyInstance) {
-  server.post<{ Body: { project?: string; message: string; date?: string; gpg?: boolean; signOff?: boolean; allowEmpty?: boolean } }>(
+  server.post<{ Body: CommitBody }>(
     '/api/commit',
     {
       schema: {
@@ -24,9 +39,15 @@ export function registerCommitRoutes(server: FastifyInstance) {
             project: { type: 'string' },
             message: { type: 'string', minLength: 1 },
             date: { type: 'string' },
+            authorName: { type: 'string' },
+            authorEmail: { type: 'string' },
+            authorDate: { type: 'string' },
+            committerDate: { type: 'string' },
             gpg: { type: 'boolean' },
             signOff: { type: 'boolean' },
             allowEmpty: { type: 'boolean' },
+            amend: { type: 'boolean' },
+            noVerify: { type: 'boolean' },
           },
           required: ['message'],
           additionalProperties: false,
@@ -35,14 +56,26 @@ export function registerCommitRoutes(server: FastifyInstance) {
     },
     async (request) => {
       const base = resolveProject(request.body.project).projectPath
-      const { message, date, gpg, signOff, allowEmpty } = request.body
+      const { message, date, authorName, authorEmail, authorDate, committerDate, gpg, signOff, allowEmpty, amend, noVerify } = request.body
       if (!message.trim()) throw new HttpError(400, 'Commit message is required')
 
       const args = ['-c', `commit.gpgsign=${gpg ? 'true' : 'false'}`, 'commit', '-F', '-']
       if (signOff) args.push('-s')
       if (allowEmpty) args.push('--allow-empty')
+      if (amend) args.push('--amend')
+      if (noVerify) args.push('--no-verify')
 
-      const env = date ? { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : process.env
+      const extraEnv: Record<string, string> = {}
+      const trimmedAuthorName = authorName?.trim()
+      const trimmedAuthorEmail = authorEmail?.trim()
+      const resolvedAuthorDate = authorDate?.trim() || date?.trim()
+      const resolvedCommitterDate = committerDate?.trim() || date?.trim()
+      if (trimmedAuthorName) extraEnv.GIT_AUTHOR_NAME = trimmedAuthorName
+      if (trimmedAuthorEmail) extraEnv.GIT_AUTHOR_EMAIL = trimmedAuthorEmail
+      if (resolvedAuthorDate) extraEnv.GIT_AUTHOR_DATE = resolvedAuthorDate
+      if (resolvedCommitterDate) extraEnv.GIT_COMMITTER_DATE = resolvedCommitterDate
+
+      const env = Object.keys(extraEnv).length > 0 ? { ...process.env, ...extraEnv } : process.env
 
       const result = await runGit(args, { cwd: base, input: message, env, timeout: COMMIT_TIMEOUT })
       clearSingleUseGitEnv()

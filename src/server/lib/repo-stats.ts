@@ -229,9 +229,16 @@ function compareBreakdown(a: RepoStatsBreakdownItem, b: RepoStatsBreakdownItem):
   return a.key.localeCompare(b.key)
 }
 
-export async function readRepoStats(base: string): Promise<RepoStats> {
-  const result = await runGit(['ls-files', '-z', '--cached'], { cwd: base, allowFailure: true, timeout: 60_000 })
-  const relPaths = result.exitCode === 0 ? result.stdout.split('\0').filter(Boolean) : []
+export interface ReadRepoStatsOptions {
+  trackedOnly?: boolean
+}
+
+export async function readRepoStats(base: string, options: ReadRepoStatsOptions = {}): Promise<RepoStats> {
+  const trackedOnly = options.trackedOnly ?? true
+  const lsArgs = trackedOnly ? ['ls-files', '-z', '--cached'] : ['ls-files', '-z', '--cached', '--others', '--exclude-standard']
+  const result = await runGit(lsArgs, { cwd: base, allowFailure: true, timeout: 60_000 })
+  const rawPaths = result.exitCode === 0 ? result.stdout.split('\0').filter(Boolean) : []
+  const relPaths = trackedOnly ? rawPaths : [...new Set(rawPaths)]
 
   const extensionMap = new Map<string, RepoStatsBreakdownItem>()
   const directoryMap = new Map<string, RepoStatsBreakdownItem>()

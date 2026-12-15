@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as api from '../api'
 import type { RepoStatus } from '../types'
 import { messageOf } from '../use-repo-data'
+import { FetchIcon, forceItem, PullIcon, PushIcon } from './Toolbar'
+import Tooltip from './Tooltip'
 
 interface StatusBarRemoteProps {
   project: string
@@ -11,6 +13,8 @@ interface StatusBarRemoteProps {
   onFetch: () => void
   onPull: () => void
   onPush: () => void
+  force: boolean
+  onForce: (value: boolean) => void
   onRemoteAdded: () => void
 }
 
@@ -266,6 +270,8 @@ function RemoteSyncControl({
   onFetch,
   onPull,
   onPush,
+  force,
+  onForce,
   onRemoteChanged,
 }: {
   project: string
@@ -275,6 +281,8 @@ function RemoteSyncControl({
   onFetch: () => void
   onPull: () => void
   onPush: () => void
+  force: boolean
+  onForce: (value: boolean) => void
   onRemoteChanged: () => void
 }) {
   const [hoverOpen, setHoverOpen] = useState(false)
@@ -398,34 +406,46 @@ function RemoteSyncControl({
           <div className="statusbar-remote-actions">
             <button
               type="button"
+              className="statusbar-remote-btn statusbar-fetch-btn"
               onClick={() => {
                 setHoverOpen(false)
                 onFetch()
               }}
               disabled={busy || saving}
             >
-              Fetch
+              <FetchIcon />
+              <span>Fetch</span>
             </button>
             <button
               type="button"
+              className="statusbar-remote-btn"
               onClick={() => {
                 setHoverOpen(false)
                 onPull()
               }}
               disabled={busy || saving}
             >
-              Pull
+              <PullIcon />
+              <span>Pull</span>
             </button>
             <button
               type="button"
+              className="statusbar-remote-btn"
               onClick={() => {
                 setHoverOpen(false)
                 onPush()
               }}
               disabled={busy || saving}
             >
-              Push
+              <PushIcon />
+              <span>Push</span>
             </button>
+            <Tooltip item={forceItem} side="top" className="force-tooltip">
+              <label className="check force-check statusbar-force-check">
+                <input type="checkbox" checked={force} onChange={(event) => onForce(event.target.checked)} />
+                <strong>force</strong>
+              </label>
+            </Tooltip>
           </div>
 
           <div className="statusbar-remote-section-head">
@@ -520,7 +540,18 @@ function RemoteSyncControl({
   )
 }
 
-export default function StatusBarRemote({ project, status, remotes, busy, onFetch, onPull, onPush, onRemoteAdded }: StatusBarRemoteProps) {
+export default function StatusBarRemote({
+  project,
+  status,
+  remotes,
+  busy,
+  onFetch,
+  onPull,
+  onPush,
+  force,
+  onForce,
+  onRemoteAdded,
+}: StatusBarRemoteProps) {
   if (remotes.length === 0) {
     return <AddRemoteControl project={project} onRemoteAdded={onRemoteAdded} />
   }
@@ -533,6 +564,8 @@ export default function StatusBarRemote({ project, status, remotes, busy, onFetc
       onFetch={onFetch}
       onPull={onPull}
       onPush={onPush}
+      force={force}
+      onForce={onForce}
       onRemoteChanged={onRemoteAdded}
     />
   )

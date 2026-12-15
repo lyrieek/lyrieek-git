@@ -323,12 +323,18 @@ function ExtensionSection({
   items,
   sortKey,
   onSortChange,
+  trackedOnly,
+  extLoading,
+  onTrackedOnlyChange,
   expanded,
   onToggleExpanded,
 }: {
   items: RepoStatsBreakdownItem[]
   sortKey: SortKey
   onSortChange: (key: SortKey) => void
+  trackedOnly: boolean
+  extLoading: boolean
+  onTrackedOnlyChange: (checked: boolean) => void
   expanded: boolean
   onToggleExpanded: () => void
 }) {
@@ -345,19 +351,25 @@ function ExtensionSection({
     <section className="repo-stats-section">
       <div className="repo-stats-section-head">
         <h3 className="repo-stats-section-title">按扩展名</h3>
-        <div className="modal-tabs repo-stats-sort" role="tablist" aria-label="排序方式">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={sortKey === tab.key}
-              className={sortKey === tab.key ? 'active' : ''}
-              onClick={() => onSortChange(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="repo-stats-section-controls">
+          <label className="check repo-stats-check">
+            <input type="checkbox" checked={trackedOnly} disabled={extLoading} onChange={(event) => onTrackedOnlyChange(event.target.checked)} />
+            <span>仅已跟踪文件</span>
+          </label>
+          <div className="modal-tabs repo-stats-sort" role="tablist" aria-label="排序方式">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={sortKey === tab.key}
+                className={sortKey === tab.key ? 'active' : ''}
+                onClick={() => onSortChange(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <BreakdownList
@@ -405,27 +417,62 @@ function LargestFilesSection({ files }: { files: RepoStats['largestFiles'] }) {
 
 export default function RepoStatsModal({ open, project, repoSize, onClose }: RepoStatsModalProps) {
   const [data, setData] = useState<RepoStats | null>(null)
+  const [allExtensions, setAllExtensions] = useState<RepoStatsBreakdownItem[] | null>(null)
+  const [trackedOnly, setTrackedOnly] = useState(true)
+  const [extLoading, setExtLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('lines')
   const [extExpanded, setExtExpanded] = useState(false)
   const [dirExpanded, setDirExpanded] = useState(false)
   const requestIdRef = useRef(0)
+  const extRequestIdRef = useRef(0)
+  const trackedOnlyRef = useRef(trackedOnly)
+  trackedOnlyRef.current = trackedOnly
+
+  const loadAllExtensions = useCallback(async () => {
+    if (!project) return
+    const extRequestId = ++extRequestIdRef.current
+    setExtLoading(true)
+    try {
+      const result = await api.fetchRepoStats(project, false)
+      if (extRequestIdRef.current === extRequestId) setAllExtensions(result.extensions)
+    } catch {
+      if (extRequestIdRef.current === extRequestId) setTrackedOnly(true)
+    } finally {
+      if (extRequestIdRef.current === extRequestId) setExtLoading(false)
+    }
+  }, [project])
 
   const load = useCallback(async () => {
     if (!project) return
     const requestId = ++requestIdRef.current
+    extRequestIdRef.current++
     setLoading(true)
     setError(null)
+    setAllExtensions(null)
     try {
-      const result = await api.fetchRepoStats(project)
-      if (requestIdRef.current === requestId) setData(result)
+      const result = await api.fetchRepoStats(project, true)
+      if (requestIdRef.current === requestId) {
+        setData(result)
+        if (!trackedOnlyRef.current) loadAllExtensions()
+      }
     } catch (err) {
       if (requestIdRef.current === requestId) setError(messageOf(err))
     } finally {
       if (requestIdRef.current === requestId) setLoading(false)
     }
-  }, [project])
+  }, [project, loadAllExtensions])
+
+  const handleTrackedOnlyChange = useCallback(
+    (checked: boolean) => {
+      setTrackedOnly(checked)
+      if (!checked && !allExtensions) {
+        loadAllExtensions()
+      }
+    },
+    [allExtensions, loadAllExtensions],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -444,13 +491,14 @@ export default function RepoStatsModal({ open, project, repoSize, onClose }: Rep
   }, [open, onClose])
 
   const sortedExtensions = useMemo(() => {
-    if (!data) return []
-    return data.extensions.toSorted((a, b) => {
+    const source = trackedOnly ? data?.extensions : (allExtensions ?? data?.extensions)
+    if (!source) return []
+    return source.toSorted((a, b) => {
       if (b[sortKey] !== a[sortKey]) return b[sortKey] - a[sortKey]
       if (b.lines !== a.lines) return b.lines - a.lines
       return b.bytes - a.bytes
     })
-  }, [data, sortKey])
+  }, [data, allExtensions, trackedOnly, sortKey])
 
   if (!open) return null
 
@@ -511,6 +559,9 @@ export default function RepoStatsModal({ open, project, repoSize, onClose }: Rep
                     items={sortedExtensions}
                     sortKey={sortKey}
                     onSortChange={setSortKey}
+                    trackedOnly={trackedOnly}
+                    extLoading={extLoading}
+                    onTrackedOnlyChange={handleTrackedOnlyChange}
                     expanded={extExpanded}
                     onToggleExpanded={() => setExtExpanded((prev) => !prev)}
                   />

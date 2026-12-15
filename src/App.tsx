@@ -15,7 +15,7 @@ import { useCommitSwitch } from './use-commit-switch'
 import { useDiffSelection } from './use-diff-selection'
 import { messageOf, useRepoData } from './use-repo-data'
 import { useTheme } from './use-theme'
-import { useWorkspaceActions } from './use-workspace-actions'
+import { useWorkspaceActions, type RemoteNotice } from './use-workspace-actions'
 import './App.css'
 
 function useOnlineStatus() {
@@ -98,11 +98,15 @@ function buildSidebarProps(
       message: actions.message,
       signOff: actions.signOff,
       gpg: actions.gpg,
-      force: actions.force,
+      commitDefaults: repo.repoExtras?.commitDefaults ?? null,
+      identity: repo.repoExtras?.identity ?? null,
+      commitOptions: actions.commitOptions,
+      promotingKey: actions.promotingKey,
       onChangeMessage: actions.setMessage,
       onSignOff: actions.setSignOff,
       onGpg: actions.setGpg,
-      onForce: actions.setForce,
+      onCommitOptions: actions.setCommitOptions,
+      onPromoteCommitSetting: actions.promoteCommitSetting,
       onCommit: actions.submitCommit,
     },
     changesActions: {
@@ -134,6 +138,53 @@ function buildSidebarProps(
   }
 }
 
+const REMOTE_ACTION_LABELS: Record<RemoteNotice['action'], string> = {
+  fetch: '抓取',
+  pull: '拉取',
+  push: '推送',
+}
+
+function formatDuration(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(2)}s`
+}
+
+function isGitVersionBelow(version: string | null | undefined, minMajor: number, minMinor: number): boolean {
+  if (!version) return false
+  const match = /^(?<major>\d+)\.(?<minor>\d+)/u.exec(version)
+  if (!match?.groups) return false
+  const major = Number(match.groups.major)
+  const minor = Number(match.groups.minor)
+  return major < minMajor || (major === minMajor && minor < minMinor)
+}
+
+function GitVersionBanner({ version }: { version: string | null | undefined }) {
+  if (!isGitVersionBelow(version, 2, 17)) return null
+  return (
+    <div className="git-version-banner" role="alert">
+      当前 Git 版本为 <code>{version}</code>（低于 2.17），部分功能可能受限或行为异常，建议升级 Git。
+    </div>
+  )
+}
+
+function RemoteToast({ notice, onClear }: { notice: RemoteNotice | null; onClear: () => void }) {
+  if (!notice) return null
+  return (
+    <div className={`remote-toast ${notice.kind === 'error' ? 'is-error' : 'is-success'}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
+      <div className="remote-toast-head">
+        <strong>
+          {REMOTE_ACTION_LABELS[notice.action]}
+          {notice.kind === 'error' ? '失败' : '完成'}
+        </strong>
+        <span className="remote-toast-duration">{formatDuration(notice.durationMs)}</span>
+        <button type="button" className="remote-toast-close" onClick={onClear} aria-label="关闭通知">
+          ×
+        </button>
+      </div>
+      <div className="remote-toast-body">{notice.summary}</div>
+    </div>
+  )
+}
+
 function App() {
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -156,6 +207,7 @@ function App() {
   })
   const actions = useWorkspaceActions({
     project,
+    repoExtras: repo.repoExtras,
     selected: view.selected,
     setSelected: view.setSelected,
     setSelectedCommitHash: view.setSelectedCommitHash,
@@ -228,6 +280,10 @@ function App() {
         </div>
       )}
 
+      <GitVersionBanner version={repo.repoExtras?.gitVersion} />
+
+      <RemoteToast notice={actions.remoteNotice} onClear={actions.clearRemoteNotice} />
+
       {error ? (
         <div className="error" onClick={() => setError(null)} role="alert">
           {error}
@@ -275,6 +331,8 @@ function App() {
         onFetch={() => actions.remote('fetch')}
         onPull={() => actions.remote('pull')}
         onPush={() => actions.remote('push')}
+        force={actions.force}
+        onForce={actions.setForce}
         onRemoteAdded={() => refreshAll(false)}
         onOpenStats={() => setStatsOpen(true)}
       />

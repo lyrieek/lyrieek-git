@@ -1,9 +1,12 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { execa } from 'execa'
+import { HttpError } from './errors.js'
 import { runGit } from './git.js'
 
 export type RepoInProgress = 'MERGE' | 'REBASE' | 'CHERRY-PICK' | 'BISECT' | null
+export type GitConfigScope = 'local' | 'worktree' | 'global' | 'system' | null
+export type CommitConfigKey = 'commit.gpgsign' | 'commit.signoff'
 
 export interface RepoIdentity {
   name: string | null
@@ -11,10 +14,23 @@ export interface RepoIdentity {
   autocrlf: string | null
 }
 
+export interface RepoCommitSetting {
+  enabled: boolean
+  scope: GitConfigScope
+  globalEnabled: boolean | null
+}
+
+export interface RepoCommitDefaults {
+  gpgSign: RepoCommitSetting
+  signOff: RepoCommitSetting
+}
+
 export interface RepoStatusExtras {
   inProgress: RepoInProgress
   lastFetchAt: string | null
   identity: RepoIdentity
+  commitDefaults: RepoCommitDefaults
+  gitVersion: string | null
 }
 
 export interface FileLastCommit {
@@ -112,23 +128,82 @@ async function readGitConfigValue(base: string, key: string): Promise<string | n
   return val || null
 }
 
+function parseConfigScope(raw: string): GitConfigScope {
+  if (raw === 'local' || raw === 'worktree' || raw === 'global' || raw === 'system') return raw
+  return null
+}
+
+async function readGitConfigBoolSetting(base: string, key: CommitConfigKey): Promise<RepoCommitSetting> {
+  const [effectiveRes, globalRes] = await Promise.all([
+    runGit(['config', '--show-scope', '--bool', '--get', key], { cwd: base, allowFailure: true }),
+    runGit(['config', '--global', '--bool', '--get', key], { cwd: base, allowFailure: true }),
+  ])
+
+  const globalEnabled = globalRes.exitCode === 0 ? globalRes.stdout.trim() === 'true' : null
+  if (effectiveRes.exitCode !== 0) {
+    return { enabled: false, scope: null, globalEnabled }
+  }
+
+  const [scopeRaw = '', valueRaw = ''] = effectiveRes.stdout.trim().split(/\s+/u)
+  const scope = parseConfigScope(scopeRaw)
+  if (!scope || (valueRaw !== 'true' && valueRaw !== 'false')) {
+    return { enabled: false, scope: null, globalEnabled }
+  }
+
+  return {
+    enabled: valueRaw === 'true',
+    scope,
+    globalEnabled,
+  }
+}
+
+export async function promoteCommitConfigToGlobal(base: string, key: CommitConfigKey): Promise<void> {
+  const localRes = await runGit(['config', '--local', '--bool', '--get', key], { cwd: base, allowFailure: true })
+  if (localRes.exitCode !== 0) {
+    throw new HttpError(400, `${key} is not set in local repository config`)
+  }
+  const value = localRes.stdout.trim() === 'true' ? 'true' : 'false'
+  await runGit(['config', '--global', key, value], { cwd: base })
+  await runGit(['config', '--local', '--unset', key], { cwd: base })
+}
+
+let cachedGitVersionPromise: Promise<string | null> | null = null
+
+function readGitVersion(): Promise<string | null> {
+  if (!cachedGitVersionPromise) {
+    cachedGitVersionPromise = execa('git', ['--version'], { reject: false, windowsHide: true })
+      .then((res) => {
+        const raw = res.exitCode === 0 ? res.stdout.trim() : ''
+        const match = /(?<version>\d+\.\d+(?:\.\d+)?)/u.exec(raw)
+        return match?.groups?.version ?? null
+      })
+      .catch(() => null)
+  }
+  return cachedGitVersionPromise
+}
+
 export async function readRepoStatusExtras(base: string): Promise<RepoStatusExtras> {
   const gitDirRes = await runGit(['rev-parse', '--git-dir'], { cwd: base, allowFailure: true })
   const rawGitDir = gitDirRes.exitCode === 0 ? gitDirRes.stdout.trim() : ''
   const gitDir = rawGitDir ? path.resolve(base, rawGitDir) : path.join(base, '.git')
 
-  const [inProgress, lastFetchAt, name, email, autocrlf] = await Promise.all([
+  const [inProgress, lastFetchAt, name, email, autocrlf, gpgSign, signOff, gitVersion] = await Promise.all([
     detectInProgress(gitDir),
     readLastFetchAt(gitDir),
     readGitConfigValue(base, 'user.name'),
     readGitConfigValue(base, 'user.email'),
     readGitConfigValue(base, 'core.autocrlf'),
+    readGitConfigBoolSetting(base, 'commit.gpgsign'),
+    readGitConfigBoolSetting(base, 'commit.signoff'),
+    readGitVersion(),
   ])
 
   return {
     inProgress,
     lastFetchAt,
     identity: { name, email, autocrlf },
+    commitDefaults: { gpgSign, signOff },
+    gitVersion,
   }
 }
 
