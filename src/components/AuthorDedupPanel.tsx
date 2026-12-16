@@ -60,6 +60,148 @@ function buildUserEmailTooltip(name: string, emails: string[]) {
   }
 }
 
+interface DuplicateGroupsSectionProps {
+  duplicateGroups: AuthorDuplicateGroup[]
+  checkedByEmail: Record<string, string[]>
+  saving: boolean
+  onToggleMember: (email: string, name: string) => void
+}
+
+function DuplicateGroupsSection({ duplicateGroups, checkedByEmail, saving, onToggleMember }: DuplicateGroupsSectionProps) {
+  if (duplicateGroups.length === 0) {
+    return (
+      <div className="author-dedup-empty">
+        <p>未检测到使用相同邮箱的重复作者</p>
+        <p className="author-dedup-hint">如果同一人使用了不同邮箱提交，可通过下方【手动合并用户】进行合并。</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="author-dedup-section">
+      <div className="author-dedup-section-head">
+        <span>检测到 {duplicateGroups.length} 组重复邮箱作者</span>
+        <span className="author-dedup-hint">勾选需要合并的作者，每组至少勾选 2 位</span>
+      </div>
+      <div className="author-dedup-groups">
+        {duplicateGroups.map((group) => {
+          const checkedNames = new Set(checkedByEmail[group.email])
+          return (
+            <div key={group.email} className="author-dedup-group">
+              <div className="author-dedup-group-head">
+                <code className="author-dedup-email">{group.email}</code>
+                <span className="author-dedup-group-count">{group.members.length} 位作者</span>
+              </div>
+              <div className="author-dedup-members">
+                {group.members.map((member) => {
+                  const checked = checkedNames.has(member.name)
+                  return (
+                    <label key={`${group.email}:${member.name}`} className={`author-dedup-member${checked ? ' active' : ''}`}>
+                      <span className="author-dedup-member-main">
+                        <input type="checkbox" checked={checked} disabled={saving} onChange={() => onToggleMember(group.email, member.name)} />
+                        <span className="author-dedup-member-name">{member.name}</span>
+                      </span>
+                      <span className="author-dedup-member-meta">
+                        <span>{member.count} 次提交</span>
+                        <span className="author-dedup-member-date">最新 {formatShortDate(member.latestDate)}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+interface SavedAliasListSectionProps {
+  authors: LogFilterItem[]
+  authorAliases: Record<string, string>
+  saving: boolean
+  onRemoveAlias: (sourceName: string) => void
+  onClearAll: () => void
+}
+
+function SavedAliasListSection({ authors, authorAliases, saving, onRemoveAlias, onClearAll }: SavedAliasListSectionProps) {
+  const aliasEntries = useMemo(
+    () => Object.entries(authorAliases).toSorted((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0])),
+    [authorAliases],
+  )
+
+  const { mergedEmailsBySource, ownEmailsByTarget } = useMemo(() => {
+    const sourceMap = new Map<string, string[]>()
+    const targetMap = new Map<string, string[]>()
+    for (const author of authors) {
+      targetMap.set(author.key, author.ownEmails ?? author.emails ?? [])
+      for (const detail of author.mergedDetails ?? []) {
+        sourceMap.set(detail.name, detail.emails)
+      }
+    }
+    return { mergedEmailsBySource: sourceMap, ownEmailsByTarget: targetMap }
+  }, [authors])
+
+  if (aliasEntries.length === 0) return null
+
+  return (
+    <div className="author-dedup-section">
+      <div className="author-dedup-section-head">
+        <span>已保存的合并规则（{aliasEntries.length} 条）</span>
+        <button type="button" className="settings-mini-btn" disabled={saving} onClick={onClearAll}>
+          全部撤销
+        </button>
+      </div>
+      <div className="author-alias-list">
+        {aliasEntries.map(([source, target]) => {
+          const sourceEmails = mergedEmailsBySource.get(source) ?? []
+          const targetEmails = ownEmailsByTarget.get(target) ?? []
+          const emailsText = sourceEmails.join('、')
+          return (
+            <div key={source} className="author-alias-row">
+              <span className="author-alias-mapping">
+                <Tooltip
+                  item={buildUserEmailTooltip(source, sourceEmails)}
+                  side="bottom"
+                  className="author-alias-user-tooltip"
+                  panelClassName="author-merged-tooltip-panel"
+                >
+                  <span className="author-alias-source">{source}</span>
+                </Tooltip>
+                <span className="author-alias-arrow">→</span>
+                <Tooltip
+                  item={buildUserEmailTooltip(target, targetEmails)}
+                  side="bottom"
+                  className="author-alias-user-tooltip"
+                  panelClassName="author-merged-tooltip-panel"
+                >
+                  <strong className="author-alias-target">{target}</strong>
+                </Tooltip>
+              </span>
+              {sourceEmails.length > 0 ? (
+                <Tooltip
+                  item={buildUserEmailTooltip(source, sourceEmails)}
+                  side="bottom"
+                  className="author-alias-email-wrap"
+                  panelClassName="author-merged-tooltip-panel"
+                >
+                  <span className="author-alias-emails">{emailsText}</span>
+                </Tooltip>
+              ) : (
+                <span className="author-alias-emails author-alias-emails-empty">无邮箱</span>
+              )}
+              <button type="button" className="settings-mini-btn" disabled={saving} onClick={() => onRemoveAlias(source)}>
+                撤销
+              </button>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function AuthorDedupPanel({
   authors,
   duplicateGroups,
@@ -87,23 +229,6 @@ export function AuthorDedupPanel({
     }
     return count
   }, [duplicateGroups, checkedByEmail])
-
-  const aliasEntries = useMemo(
-    () => Object.entries(authorAliases).toSorted((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0])),
-    [authorAliases],
-  )
-
-  const { mergedEmailsBySource, ownEmailsByTarget } = useMemo(() => {
-    const sourceMap = new Map<string, string[]>()
-    const targetMap = new Map<string, string[]>()
-    for (const author of authors) {
-      targetMap.set(author.key, author.ownEmails ?? author.emails ?? [])
-      for (const detail of author.mergedDetails ?? []) {
-        sourceMap.set(detail.name, detail.emails)
-      }
-    }
-    return { mergedEmailsBySource: sourceMap, ownEmailsByTarget: targetMap }
-  }, [authors])
 
   function toggleMember(email: string, name: string) {
     setCheckedByEmail((prev) => {
@@ -146,119 +271,15 @@ export function AuthorDedupPanel({
       <div className="author-dedup-scroll">
         {error ? <div className="author-dedup-error">{error}</div> : null}
 
-        {duplicateGroups.length > 0 ? (
-          <div className="author-dedup-section">
-            <div className="author-dedup-section-head">
-              <span>检测到 {duplicateGroups.length} 组重复邮箱作者</span>
-              <span className="author-dedup-hint">勾选需要合并的作者，每组至少勾选 2 位</span>
-            </div>
-            <div className="author-dedup-groups">
-              {duplicateGroups.map((group) => {
-                const checkedNames = new Set(checkedByEmail[group.email])
-                return (
-                  <div key={group.email} className="author-dedup-group">
-                    <div className="author-dedup-group-head">
-                      <code className="author-dedup-email">{group.email}</code>
-                      <span className="author-dedup-group-count">{group.members.length} 位作者</span>
-                    </div>
-                    <div className="author-dedup-members">
-                      {group.members.map((member) => {
-                        const checked = checkedNames.has(member.name)
-                        return (
-                          <label key={`${group.email}:${member.name}`} className={`author-dedup-member${checked ? ' active' : ''}`}>
-                            <span className="author-dedup-member-main">
-                              <input type="checkbox" checked={checked} disabled={saving} onChange={() => toggleMember(group.email, member.name)} />
-                              <span className="author-dedup-member-name">{member.name}</span>
-                            </span>
-                            <span className="author-dedup-member-meta">
-                              <span>{member.count} 次提交</span>
-                              <span className="author-dedup-member-date">最新 {formatShortDate(member.latestDate)}</span>
-                            </span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="author-dedup-empty">
-            <p>未检测到使用相同邮箱的重复作者</p>
-            <p className="author-dedup-hint">如果同一人使用了不同邮箱提交，可通过下方【手动合并用户】进行合并。</p>
-          </div>
-        )}
+        <DuplicateGroupsSection duplicateGroups={duplicateGroups} checkedByEmail={checkedByEmail} saving={saving} onToggleMember={toggleMember} />
 
-        {aliasEntries.length > 0 ? (
-          <div className="author-dedup-section">
-            <div className="author-dedup-section-head">
-              <span>已保存的合并规则（{aliasEntries.length} 条）</span>
-              <button
-                type="button"
-                className="settings-mini-btn"
-                disabled={saving}
-                onClick={() => {
-                  clearAllAliases()
-                }}
-              >
-                全部撤销
-              </button>
-            </div>
-            <div className="author-alias-list">
-              {aliasEntries.map(([source, target]) => {
-                const sourceEmails = mergedEmailsBySource.get(source) ?? []
-                const targetEmails = ownEmailsByTarget.get(target) ?? []
-                const emailsText = sourceEmails.join('、')
-                return (
-                  <div key={source} className="author-alias-row">
-                    <span className="author-alias-mapping">
-                      <Tooltip
-                        item={buildUserEmailTooltip(source, sourceEmails)}
-                        side="bottom"
-                        className="author-alias-user-tooltip"
-                        panelClassName="author-merged-tooltip-panel"
-                      >
-                        <span className="author-alias-source">{source}</span>
-                      </Tooltip>
-                      <span className="author-alias-arrow">→</span>
-                      <Tooltip
-                        item={buildUserEmailTooltip(target, targetEmails)}
-                        side="bottom"
-                        className="author-alias-user-tooltip"
-                        panelClassName="author-merged-tooltip-panel"
-                      >
-                        <strong className="author-alias-target">{target}</strong>
-                      </Tooltip>
-                    </span>
-                    {sourceEmails.length > 0 ? (
-                      <Tooltip
-                        item={buildUserEmailTooltip(source, sourceEmails)}
-                        side="bottom"
-                        className="author-alias-email-wrap"
-                        panelClassName="author-merged-tooltip-panel"
-                      >
-                        <span className="author-alias-emails">{emailsText}</span>
-                      </Tooltip>
-                    ) : (
-                      <span className="author-alias-emails author-alias-emails-empty">无邮箱</span>
-                    )}
-                    <button
-                      type="button"
-                      className="settings-mini-btn"
-                      disabled={saving}
-                      onClick={() => {
-                        removeAlias(source)
-                      }}
-                    >
-                      撤销
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        ) : null}
+        <SavedAliasListSection
+          authors={authors}
+          authorAliases={authorAliases}
+          saving={saving}
+          onRemoveAlias={removeAlias}
+          onClearAll={clearAllAliases}
+        />
       </div>
 
       <div className="author-modal-footer">

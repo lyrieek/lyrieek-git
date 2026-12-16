@@ -23,44 +23,22 @@ type SortDir = 'asc' | 'desc'
 const ROW_HEIGHT = 44
 const OVERSCAN = 6
 
-export default function AuthorFilterModal({
-  open,
-  authors,
-  duplicateGroups,
-  authorAliases,
-  loading = false,
-  selected,
-  onChange,
-  onSaveAliases,
-  onClose,
-}: AuthorFilterModalProps) {
-  const [mode, setMode] = useState<ModalMode>('list')
+interface AuthorListViewProps {
+  authors: LogFilterItem[]
+  loading: boolean
+  selected: string[]
+  onChange: (next: string[]) => void
+}
+
+function AuthorListView({ authors, loading, selected, onChange }: AuthorListViewProps) {
   const [keyword, setKeyword] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('count')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(440)
-  const [savingAliases, setSavingAliases] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!open) {
-      setMode('list')
-      setKeyword('')
-      setScrollTop(0)
-      setSaveError(null)
-      return
-    }
-    function onKey(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  useEffect(() => {
-    if (!open || mode !== 'list') return
     const node = listRef.current
     if (!node) return
     setViewportHeight(node.clientHeight || 440)
@@ -71,7 +49,7 @@ export default function AuthorFilterModal({
     })
     observer.observe(node)
     return () => observer.disconnect()
-  }, [open, mode])
+  }, [])
 
   const filteredAndSortedAuthors = useMemo(() => {
     const query = keyword.trim().toLowerCase()
@@ -91,9 +69,7 @@ export default function AuthorFilterModal({
   useEffect(() => {
     setScrollTop(0)
     if (listRef.current) listRef.current.scrollTop = 0
-  }, [keyword, sortKey, sortDir, mode])
-
-  if (!open) return null
+  }, [keyword, sortKey, sortDir])
 
   const selectedSet = new Set(selected)
   const selectedAuthorCount = authors.reduce((count, item) => count + (selectedSet.has(item.key) ? 1 : 0), 0)
@@ -120,6 +96,124 @@ export default function AuthorFilterModal({
       onChange([...selected, key])
     }
   }
+
+  return (
+    <>
+      <div className="author-filter-toolbar">
+        <input
+          type="text"
+          className="author-filter-search"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          placeholder="搜索作者名称或邮箱…"
+          aria-label="搜索作者名称或邮箱"
+          autoFocus
+        />
+        <span className="author-filter-meta">
+          {keyword.trim() ? `匹配 ${filteredAndSortedAuthors.length} / ${authors.length} 人` : `已选 ${selectedAuthorCount} 人`}
+        </span>
+      </div>
+
+      <div className="author-table-head">
+        <button
+          type="button"
+          className={`author-sort-btn author-table-col-name${sortKey === 'name' ? ' active' : ''}`}
+          onClick={() => toggleSort('name')}
+        >
+          <span>人名</span>
+          <span className="author-sort-indicator">{sortKey === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '⇅'}</span>
+        </button>
+        <button
+          type="button"
+          className={`author-sort-btn author-table-col-count${sortKey === 'count' ? ' active' : ''}`}
+          onClick={() => toggleSort('count')}
+        >
+          <span>提交次数</span>
+          <span className="author-sort-indicator">{sortKey === 'count' ? (sortDir === 'asc' ? '↑' : '↓') : '⇅'}</span>
+        </button>
+      </div>
+
+      <div ref={listRef} className="author-virtual-list" onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
+        {loading && authors.length === 0 ? (
+          <p className="empty">正在统计作者…</p>
+        ) : filteredAndSortedAuthors.length === 0 ? (
+          <p className="empty">{authors.length === 0 ? '暂无提交作者' : '未找到匹配的作者'}</p>
+        ) : (
+          <div className="author-virtual-spacer" style={{ height: `${totalHeight}px` }}>
+            <div className="author-virtual-window" style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
+              {visibleItems.map((item) => {
+                const checked = selectedSet.has(item.key)
+                const mergedTooltip = buildMergedAuthorTooltip(item)
+                const row = (
+                  <label
+                    key={item.key}
+                    className={`author-virtual-row${checked ? ' active' : ''}`}
+                    style={{ height: `${ROW_HEIGHT}px` }}
+                    title={mergedTooltip ? '' : item.title}
+                  >
+                    <span className="author-virtual-main">
+                      <input type="checkbox" checked={checked} onChange={() => toggleAuthor(item.key)} />
+                      <span className="author-virtual-name">{item.label}</span>
+                      {item.mergedFrom && item.mergedFrom.length > 0 ? (
+                        <span className="author-merged-tag">合并 {item.mergedFrom.length} 别名</span>
+                      ) : null}
+                      {item.emails && item.emails.length > 0 ? <span className="author-virtual-sub">{item.emails[0]}</span> : null}
+                    </span>
+                    <span className="author-virtual-count">{item.count} 次提交</span>
+                  </label>
+                )
+
+                if (!mergedTooltip) return row
+
+                return (
+                  <Tooltip
+                    key={item.key}
+                    item={mergedTooltip}
+                    side="bottom"
+                    className="author-virtual-tooltip"
+                    panelClassName={AUTHOR_MERGED_TOOLTIP_PANEL_CLASS}
+                  >
+                    {row}
+                  </Tooltip>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+export default function AuthorFilterModal({
+  open,
+  authors,
+  duplicateGroups,
+  authorAliases,
+  loading = false,
+  selected,
+  onChange,
+  onSaveAliases,
+  onClose,
+}: AuthorFilterModalProps) {
+  const [mode, setMode] = useState<ModalMode>('list')
+  const [savingAliases, setSavingAliases] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setMode('list')
+      setSaveError(null)
+      return
+    }
+    function onKey(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
 
   async function handleSaveAliases(nextAliases: Record<string, string>) {
     setSavingAliases(true)
@@ -195,90 +289,7 @@ export default function AuthorFilterModal({
             }}
           />
         ) : (
-          <>
-            <div className="author-filter-toolbar">
-              <input
-                type="text"
-                className="author-filter-search"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="搜索作者名称或邮箱…"
-                aria-label="搜索作者名称或邮箱"
-                autoFocus
-              />
-              <span className="author-filter-meta">
-                {keyword.trim() ? `匹配 ${filteredAndSortedAuthors.length} / ${authors.length} 人` : `已选 ${selectedAuthorCount} 人`}
-              </span>
-            </div>
-
-            <div className="author-table-head">
-              <button
-                type="button"
-                className={`author-sort-btn author-table-col-name${sortKey === 'name' ? ' active' : ''}`}
-                onClick={() => toggleSort('name')}
-              >
-                <span>人名</span>
-                <span className="author-sort-indicator">{sortKey === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : '⇅'}</span>
-              </button>
-              <button
-                type="button"
-                className={`author-sort-btn author-table-col-count${sortKey === 'count' ? ' active' : ''}`}
-                onClick={() => toggleSort('count')}
-              >
-                <span>提交次数</span>
-                <span className="author-sort-indicator">{sortKey === 'count' ? (sortDir === 'asc' ? '↑' : '↓') : '⇅'}</span>
-              </button>
-            </div>
-
-            <div ref={listRef} className="author-virtual-list" onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>
-              {loading && authors.length === 0 ? (
-                <p className="empty">正在统计作者…</p>
-              ) : filteredAndSortedAuthors.length === 0 ? (
-                <p className="empty">{authors.length === 0 ? '暂无提交作者' : '未找到匹配的作者'}</p>
-              ) : (
-                <div className="author-virtual-spacer" style={{ height: `${totalHeight}px` }}>
-                  <div className="author-virtual-window" style={{ transform: `translateY(${startIndex * ROW_HEIGHT}px)` }}>
-                    {visibleItems.map((item) => {
-                      const checked = selectedSet.has(item.key)
-                      const mergedTooltip = buildMergedAuthorTooltip(item)
-                      const row = (
-                        <label
-                          key={item.key}
-                          className={`author-virtual-row${checked ? ' active' : ''}`}
-                          style={{ height: `${ROW_HEIGHT}px` }}
-                          title={mergedTooltip ? '' : item.title}
-                        >
-                          <span className="author-virtual-main">
-                            <input type="checkbox" checked={checked} onChange={() => toggleAuthor(item.key)} />
-                            <span className="author-virtual-name">{item.label}</span>
-                            {item.mergedFrom && item.mergedFrom.length > 0 ? (
-                              <span className="author-merged-tag">合并 {item.mergedFrom.length} 别名</span>
-                            ) : null}
-                            {item.emails && item.emails.length > 0 ? <span className="author-virtual-sub">{item.emails[0]}</span> : null}
-                          </span>
-                          <span className="author-virtual-count">{item.count} 次提交</span>
-                        </label>
-                      )
-
-                      if (!mergedTooltip) return row
-
-                      return (
-                        <Tooltip
-                          key={item.key}
-                          item={mergedTooltip}
-                          side="bottom"
-                          className="author-virtual-tooltip"
-                          panelClassName={AUTHOR_MERGED_TOOLTIP_PANEL_CLASS}
-                        >
-                          {row}
-                        </Tooltip>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </>
+          <AuthorListView authors={authors} loading={loading} selected={selected} onChange={onChange} />
         )}
       </div>
     </div>

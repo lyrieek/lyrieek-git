@@ -262,6 +262,148 @@ function RemoteForm({
   )
 }
 
+interface RemoteSyncActionsProps {
+  disabled: boolean
+  force: boolean
+  onClosePopover: () => void
+  onFetch: () => void
+  onPull: () => void
+  onPush: () => void
+  onForce: (value: boolean) => void
+}
+
+function RemoteSyncActions({ disabled, force, onClosePopover, onFetch, onPull, onPush, onForce }: RemoteSyncActionsProps) {
+  function trigger(action: () => void) {
+    onClosePopover()
+    action()
+  }
+
+  return (
+    <div className="statusbar-remote-actions">
+      <button type="button" className="statusbar-remote-btn statusbar-fetch-btn" onClick={() => trigger(onFetch)} disabled={disabled}>
+        <FetchIcon />
+        <span>Fetch</span>
+      </button>
+      <button type="button" className="statusbar-remote-btn" onClick={() => trigger(onPull)} disabled={disabled}>
+        <PullIcon />
+        <span>Pull</span>
+      </button>
+      <button type="button" className="statusbar-remote-btn" onClick={() => trigger(onPush)} disabled={disabled}>
+        <PushIcon />
+        <span>Push</span>
+      </button>
+      <Tooltip item={forceItem} side="top" className="force-tooltip">
+        <label className="check force-check statusbar-force-check">
+          <input type="checkbox" checked={force} onChange={(event) => onForce(event.target.checked)} />
+          <strong>force</strong>
+        </label>
+      </Tooltip>
+    </div>
+  )
+}
+
+interface RemoteListSectionProps {
+  remotes: api.RemoteInfo[]
+  adding: boolean
+  editingName: string | null
+  saving: boolean
+  error: string | null
+  onToggleAdd: () => void
+  onStartEdit: (name: string) => void
+  onCancelForm: () => void
+  onAdd: (name: string, url: string) => void
+  onSaveEdit: (oldName: string, nextName: string, nextUrl: string) => void
+  onRemove: (name: string) => void
+}
+
+function RemoteListSection({
+  remotes,
+  adding,
+  editingName,
+  saving,
+  error,
+  onToggleAdd,
+  onStartEdit,
+  onCancelForm,
+  onAdd,
+  onSaveEdit,
+  onRemove,
+}: RemoteListSectionProps) {
+  const visibleRemotes = remotes.slice(0, 5)
+
+  return (
+    <>
+      <div className="statusbar-remote-section-head">
+        <span>远程仓库 ({remotes.length})</span>
+        <button type="button" className="statusbar-remote-add-btn" onClick={onToggleAdd} disabled={saving}>
+          {adding ? '收起' : '+ 添加'}
+        </button>
+      </div>
+
+      {error ? <div className="statusbar-remote-error">{error}</div> : null}
+
+      {adding ? (
+        <RemoteForm
+          initialName={remotes.some((r) => r.name === 'origin') ? 'upstream' : 'origin'}
+          initialUrl=""
+          namePlaceholder="名称"
+          saving={saving}
+          onSave={onAdd}
+          onCancel={onCancelForm}
+        />
+      ) : null}
+
+      <div className="statusbar-remote-list">
+        {visibleRemotes.map((remote) => {
+          const url = remote.fetchUrl || remote.pushUrl
+          if (editingName === remote.name) {
+            return (
+              <RemoteForm
+                key={remote.name}
+                initialName={remote.name}
+                initialUrl={url}
+                namePlaceholder="名称"
+                saving={saving}
+                onSave={(nextName, nextUrl) => onSaveEdit(remote.name, nextName, nextUrl)}
+                onCancel={onCancelForm}
+              />
+            )
+          }
+          return (
+            <div key={remote.name} className="statusbar-remote-item" title={`${remote.name}: ${url}`}>
+              <RemoteProtocolIcon url={url} />
+              <span className="statusbar-remote-name">{remote.name}</span>
+              <span className="statusbar-remote-url">{url}</span>
+              <div className="statusbar-remote-row-actions">
+                <button
+                  type="button"
+                  className="statusbar-remote-icon-btn"
+                  onClick={() => onStartEdit(remote.name)}
+                  disabled={saving}
+                  title={`编辑 ${remote.name}`}
+                  aria-label={`编辑 ${remote.name}`}
+                >
+                  <EditIcon />
+                </button>
+                <button
+                  type="button"
+                  className="statusbar-remote-icon-btn danger"
+                  onClick={() => onRemove(remote.name)}
+                  disabled={saving}
+                  title={`删除 ${remote.name}`}
+                  aria-label={`删除 ${remote.name}`}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
 function RemoteSyncControl({
   project,
   status,
@@ -294,7 +436,6 @@ function RemoteSyncControl({
   const closeTimerRef = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null)
 
   const pinned = editingName !== null || adding
-  const visibleRemotes = remotes.slice(0, 5)
 
   function cancelClose() {
     if (closeTimerRef.current !== null) {
@@ -342,12 +483,12 @@ function RemoteSyncControl({
     }
   }, [pinned])
 
-  async function handleSaveEdit(oldName: string, nextName: string, nextUrl: string) {
+  async function runRemoteMutation(action: () => Promise<unknown>, onSuccess?: () => void) {
     setSaving(true)
     setError(null)
     try {
-      await api.updateRemote(project, oldName, nextUrl.trim(), nextName.trim())
-      setEditingName(null)
+      await action()
+      onSuccess?.()
       onRemoteChanged()
     } catch (err) {
       setError(messageOf(err))
@@ -356,32 +497,33 @@ function RemoteSyncControl({
     }
   }
 
-  async function handleAdd(name: string, url: string) {
-    setSaving(true)
-    setError(null)
-    try {
-      await api.addRemote(project, url.trim(), name.trim())
-      setAdding(false)
-      onRemoteChanged()
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setSaving(false)
-    }
+  function handleSaveEdit(oldName: string, nextName: string, nextUrl: string) {
+    return runRemoteMutation(
+      () => api.updateRemote(project, oldName, nextUrl.trim(), nextName.trim()),
+      () => setEditingName(null),
+    )
   }
 
-  async function handleRemove(name: string) {
-    setSaving(true)
+  function handleAdd(name: string, url: string) {
+    return runRemoteMutation(
+      () => api.addRemote(project, url.trim(), name.trim()),
+      () => setAdding(false),
+    )
+  }
+
+  function handleRemove(name: string) {
+    return runRemoteMutation(
+      () => api.removeRemote(project, name),
+      () => {
+        if (editingName === name) setEditingName(null)
+      },
+    )
+  }
+
+  function cancelForm() {
+    setAdding(false)
+    setEditingName(null)
     setError(null)
-    try {
-      await api.removeRemote(project, name)
-      if (editingName === name) setEditingName(null)
-      onRemoteChanged()
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setSaving(false)
-    }
   }
 
   return (
@@ -403,137 +545,36 @@ function RemoteSyncControl({
 
       {hoverOpen ? (
         <div className="statusbar-remote-popover" role="region" aria-label="远程仓库操作">
-          <div className="statusbar-remote-actions">
-            <button
-              type="button"
-              className="statusbar-remote-btn statusbar-fetch-btn"
-              onClick={() => {
-                setHoverOpen(false)
-                onFetch()
-              }}
-              disabled={busy || saving}
-            >
-              <FetchIcon />
-              <span>Fetch</span>
-            </button>
-            <button
-              type="button"
-              className="statusbar-remote-btn"
-              onClick={() => {
-                setHoverOpen(false)
-                onPull()
-              }}
-              disabled={busy || saving}
-            >
-              <PullIcon />
-              <span>Pull</span>
-            </button>
-            <button
-              type="button"
-              className="statusbar-remote-btn"
-              onClick={() => {
-                setHoverOpen(false)
-                onPush()
-              }}
-              disabled={busy || saving}
-            >
-              <PushIcon />
-              <span>Push</span>
-            </button>
-            <Tooltip item={forceItem} side="top" className="force-tooltip">
-              <label className="check force-check statusbar-force-check">
-                <input type="checkbox" checked={force} onChange={(event) => onForce(event.target.checked)} />
-                <strong>force</strong>
-              </label>
-            </Tooltip>
-          </div>
-
-          <div className="statusbar-remote-section-head">
-            <span>远程仓库 ({remotes.length})</span>
-            <button
-              type="button"
-              className="statusbar-remote-add-btn"
-              onClick={() => {
-                setEditingName(null)
-                setError(null)
-                setAdding((prev) => !prev)
-              }}
-              disabled={saving}
-            >
-              {adding ? '收起' : '+ 添加'}
-            </button>
-          </div>
-
-          {error ? <div className="statusbar-remote-error">{error}</div> : null}
-
-          {adding ? (
-            <RemoteForm
-              initialName={remotes.some((r) => r.name === 'origin') ? 'upstream' : 'origin'}
-              initialUrl=""
-              namePlaceholder="名称"
-              saving={saving}
-              onSave={handleAdd}
-              onCancel={() => {
-                setAdding(false)
-                setError(null)
-              }}
-            />
-          ) : null}
-
-          <div className="statusbar-remote-list">
-            {visibleRemotes.map((remote) => {
-              const url = remote.fetchUrl || remote.pushUrl
-              if (editingName === remote.name) {
-                return (
-                  <RemoteForm
-                    key={remote.name}
-                    initialName={remote.name}
-                    initialUrl={url}
-                    namePlaceholder="名称"
-                    saving={saving}
-                    onSave={(nextName, nextUrl) => handleSaveEdit(remote.name, nextName, nextUrl)}
-                    onCancel={() => {
-                      setEditingName(null)
-                      setError(null)
-                    }}
-                  />
-                )
-              }
-              return (
-                <div key={remote.name} className="statusbar-remote-item" title={`${remote.name}: ${url}`}>
-                  <RemoteProtocolIcon url={url} />
-                  <span className="statusbar-remote-name">{remote.name}</span>
-                  <span className="statusbar-remote-url">{url}</span>
-                  <div className="statusbar-remote-row-actions">
-                    <button
-                      type="button"
-                      className="statusbar-remote-icon-btn"
-                      onClick={() => {
-                        setAdding(false)
-                        setError(null)
-                        setEditingName(remote.name)
-                      }}
-                      disabled={saving}
-                      title={`编辑 ${remote.name}`}
-                      aria-label={`编辑 ${remote.name}`}
-                    >
-                      <EditIcon />
-                    </button>
-                    <button
-                      type="button"
-                      className="statusbar-remote-icon-btn danger"
-                      onClick={() => handleRemove(remote.name)}
-                      disabled={saving}
-                      title={`删除 ${remote.name}`}
-                      aria-label={`删除 ${remote.name}`}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+          <RemoteSyncActions
+            disabled={busy || saving}
+            force={force}
+            onClosePopover={() => setHoverOpen(false)}
+            onFetch={onFetch}
+            onPull={onPull}
+            onPush={onPush}
+            onForce={onForce}
+          />
+          <RemoteListSection
+            remotes={remotes}
+            adding={adding}
+            editingName={editingName}
+            saving={saving}
+            error={error}
+            onToggleAdd={() => {
+              setEditingName(null)
+              setError(null)
+              setAdding((prev) => !prev)
+            }}
+            onStartEdit={(name) => {
+              setAdding(false)
+              setError(null)
+              setEditingName(name)
+            }}
+            onCancelForm={cancelForm}
+            onAdd={handleAdd}
+            onSaveEdit={handleSaveEdit}
+            onRemove={handleRemove}
+          />
         </div>
       ) : null}
     </div>

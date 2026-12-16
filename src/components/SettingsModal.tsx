@@ -442,12 +442,11 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
     }
   }
 
-  async function handleSaveEntry(scope: ConfigScope, key: string, value: string) {
-    if (!project) return
+  async function runBusyAction(action: () => Promise<unknown>) {
     setBusy(true)
     setError(null)
     try {
-      await api.setGitConfig(project, scope, key, value)
+      await action()
       await loadAll()
     } catch (err) {
       setError(messageOf(err))
@@ -456,44 +455,12 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
     }
   }
 
-  async function handleDeleteEntry(scope: ConfigScope, key: string) {
-    if (!project) return
-    setBusy(true)
-    setError(null)
-    try {
-      await api.unsetGitConfig(project, scope, key)
-      await loadAll()
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
+  function handleSaveEntry(scope: ConfigScope, key: string, value: string) {
+    return project ? runBusyAction(() => api.setGitConfig(project, scope, key, value)) : Promise.resolve()
   }
 
-  async function handleSetEnv(key: string, value: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.setGitEnv(key, value)
-      await loadAll()
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleUnsetEnv(key: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await api.unsetGitEnv(key)
-      await loadAll()
-    } catch (err) {
-      setError(messageOf(err))
-    } finally {
-      setBusy(false)
-    }
+  function handleDeleteEntry(scope: ConfigScope, key: string) {
+    return project ? runBusyAction(() => api.unsetGitConfig(project, scope, key)) : Promise.resolve()
   }
 
   return (
@@ -585,7 +552,13 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
           ) : loading && !envItems ? (
             <div className="settings-empty">正在读取环境变量…</div>
           ) : envItems ? (
-            <EnvVarSection items={envItems} filter={filter} busy={busy} onSetEnv={handleSetEnv} onUnsetEnv={handleUnsetEnv} />
+            <EnvVarSection
+              items={envItems}
+              filter={filter}
+              busy={busy}
+              onSetEnv={(key, value) => runBusyAction(() => api.setGitEnv(key, value))}
+              onUnsetEnv={(key) => runBusyAction(() => api.unsetGitEnv(key))}
+            />
           ) : null}
         </div>
       </div>
