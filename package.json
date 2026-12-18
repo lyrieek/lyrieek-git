@@ -5,7 +5,7 @@
   "author": {
     "name": "lyrieek",
     "email": "lyrieek@qq.com",
-    "url": "https://www.lyrieek.com"
+    "url": "https://www.github.com/lyrieek"
   },
   "keywords": [
     "git",
@@ -54,6 +54,7 @@
   },
   "packageManager": "pnpm@12.29.0",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

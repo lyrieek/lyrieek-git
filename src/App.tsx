@@ -35,21 +35,29 @@ function useOnlineStatus() {
   return online
 }
 
-function useProjectBootstrap(setError: (error: string | null) => void) {
+function useProjectBootstrap(setError: (error: string | null) => void, onEmpty: () => void) {
   const [projects, setProjects] = useState<Project[]>([])
   const [project, setProject] = useState('')
   const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     api
       .fetchProjects()
       .then((list) => {
+        if (cancelled) return
         setProjects(list)
         const active = list.find((item) => item.selected) ?? list[0]
         if (active) setProject(active.name)
+        else onEmpty()
       })
-      .catch((err: unknown) => setError(messageOf(err)))
-  }, [setError])
+      .catch((err: unknown) => {
+        if (!cancelled) setError(messageOf(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [setError, onEmpty])
 
   useEffect(() => {
     if (!project) {
@@ -194,7 +202,8 @@ function App() {
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
 
-  const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError)
+  const openPicker = useCallback(() => setPickerOpen(true), [])
+  const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError, openPicker)
   const repo = useRepoData(project, setError)
   const view = useDiffSelection(project, repo.status)
   const commitSwitch = useCommitSwitch({
