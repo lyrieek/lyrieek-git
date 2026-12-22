@@ -413,6 +413,31 @@ export interface GitEnvResult {
   items: GitEnvEntry[]
 }
 
+export type GitmojiFormat = 'code' | 'emoji'
+export type GitmojiInsertPosition = 'start' | 'cursor'
+export type GitmojiTooltipMode = 'tooltip' | 'title'
+
+export interface GitmojiSettings {
+  format: GitmojiFormat
+  insertPosition: GitmojiInsertPosition
+  autoPrefix: boolean
+  tooltipMode: GitmojiTooltipMode
+}
+
+export interface UiSettings {
+  gitmoji: GitmojiSettings
+}
+
+export interface UiSettingsPatch {
+  gitmoji?: Partial<GitmojiSettings>
+}
+
+export interface UiSettingsResult {
+  path: string
+  platform: string
+  settings: UiSettings
+}
+
 export interface RepoSize {
   totalBytes: number
   gitBytes: number

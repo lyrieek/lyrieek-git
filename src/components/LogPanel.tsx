@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { MenuIcon } from './ContextMenuIcons'
+import CommitMessageText from './commit/CommitMessageText'
 import type { CommitEntry, ProjectMeta } from '../types'
 import './LogPanel.css'
 
@@ -171,7 +172,9 @@ export default function LogPanel({
               {showHeadBadge ? <span className="commit-head-badge">HEAD</span> : null}
               {entry.refs ? <span className="refs">{entry.refs}</span> : null}
             </div>
-            <div className="commit-subject">{entry.subject}</div>
+            <div className="commit-subject">
+              <CommitMessageText text={entry.subject} />
+            </div>
             <div className="commit-meta">
               {entry.author} · {shortDate(entry.date)}
               {rel ? ` (${rel})` : null}

@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './App.css'
 import App from './App.tsx'
+import { UiSettingsProvider } from './use-ui-settings.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <UiSettingsProvider>
+      <App />
+    </UiSettingsProvider>
   </StrictMode>,
 )

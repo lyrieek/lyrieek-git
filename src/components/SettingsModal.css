@@ -317,3 +317,94 @@
   font-style: normal;
   font-weight: 700;
 }
+
+.settings-ui-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+.settings-ui-key {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted, var(--text));
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-ui-control-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.settings-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.settings-segmented button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-segmented button.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.settings-segmented button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.settings-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-h);
+  cursor: pointer;
+  user-select: none;
+}
+
+.settings-switch input[type='checkbox'] {
+  margin: 0;
+  cursor: pointer;
+}
+
+.settings-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-top: 1px dashed var(--border);
+}
+
+.settings-preview-label {
+  font-size: 11.5px;
+  color: var(--muted, var(--text));
+}
+
+.settings-preview-sample {
+  font-size: 13.5px;
+  color: var(--text-h);
+  font-weight: 500;
+}

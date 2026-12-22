@@ -31,6 +31,8 @@ import type {
   RemoteUpdateCheckResult,
   ScanProjectsResult,
   StashEntry,
+  UiSettingsPatch,
+  UiSettingsResult,
 } from './types'
 
 interface ApiOk<T> {
@@ -433,4 +435,16 @@ export function setGitEnv(key: string, value: string): Promise<unknown> {
 
 export function unsetGitEnv(key: string): Promise<unknown> {
   return request<unknown>('/config/env/unset', { method: 'POST', body: JSON.stringify({ key }) })
+}
+
+export function fetchUiSettings(): Promise<UiSettingsResult> {
+  return request<UiSettingsResult>('/settings/ui')
+}
+
+export function updateUiSettings(patch: UiSettingsPatch): Promise<UiSettingsResult> {
+  return request<UiSettingsResult>('/settings/ui', { method: 'POST', body: JSON.stringify(patch) })
+}
+
+export function openUiSettingsInExplorer(): Promise<{ path: string }> {
+  return request<{ path: string }>('/settings/ui/explorer')
 }

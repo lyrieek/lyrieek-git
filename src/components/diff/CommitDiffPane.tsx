@@ -10,6 +10,7 @@ import type {
   ProjectMeta,
 } from '../../types'
 import { messageOf } from '../../use-repo-data'
+import CommitMessageText from '../commit/CommitMessageText'
 import DiffLineContextMenu, { type DiffContextTarget } from './DiffLineContextMenu'
 import DiffLineText from './DiffLineText'
 import {
@@ -78,7 +79,9 @@ function CommitDetailMessage({ message }: { message: string }) {
 
   return (
     <div className="commit-detail-msg-box">
-      <pre className="commit-detail-msg">{shownLines.join('\n')}</pre>
+      <pre className="commit-detail-msg">
+        <CommitMessageText text={shownLines.join('\n')} />
+      </pre>
       {canExpand || canCollapse || hitMaxLimit ? (
         <div className="context-expand-row commit-msg-expand-row">
           {canExpand ? (
@@ -553,7 +556,15 @@ export default function CommitDiffPane({ project, meta, commitHash, onActiveFile
   return (
     <section className="diff-pane">
       <div className="diff-head">
-        <span className="diff-title">{summary ? `${summary.commit.short} · ${summary.commit.message.split('\n')[0]}` : commitHash}</span>
+        <span className="diff-title">
+          {summary ? (
+            <>
+              {summary.commit.short} · <CommitMessageText text={summary.commit.message.split('\n')[0]} />
+            </>
+          ) : (
+            commitHash
+          )}
+        </span>
         {toast ? <span className={`diff-toast ${toast.kind}`}>{toast.text}</span> : null}
         {loading ? <span className="muted">加载中…</span> : null}
       </div>

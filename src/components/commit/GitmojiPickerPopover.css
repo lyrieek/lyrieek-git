@@ -1,0 +1,202 @@
+.popover.gitmoji-picker-popover {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  width: min(352px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 32px));
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+
+.gitmoji-picker-search-row {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.gitmoji-picker-search {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 12.5px;
+}
+
+.gitmoji-picker-search:focus {
+  border-color: var(--border-strong);
+  outline: 2px solid var(--accent-bg);
+  outline-offset: 0;
+}
+
+.gitmoji-picker-body {
+  flex: 1;
+  min-height: 120px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.gitmoji-section + .gitmoji-section {
+  margin-top: 8px;
+}
+
+.gitmoji-section-title {
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gitmoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.gitmoji-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gitmoji-item:hover,
+.gitmoji-item:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--accent-bg);
+  outline: none;
+}
+
+.gitmoji-item-emoji {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.gitmoji-empty {
+  padding: 16px 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.gitmoji-picker-preview {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+
+.gitmoji-preview-emoji {
+  flex: none;
+  width: 26px;
+  text-align: center;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.gitmoji-preview-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.gitmoji-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gitmoji-preview-label {
+  color: var(--text-h);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.gitmoji-preview-code {
+  overflow: hidden;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gitmoji-preview-prefix {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.gitmoji-preview-desc {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gitmoji-picker-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.gitmoji-format-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.gitmoji-format-toggle button {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.gitmoji-format-toggle button.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.gitmoji-picker-hint {
+  color: var(--text-muted);
+  font-size: 11px;
+}

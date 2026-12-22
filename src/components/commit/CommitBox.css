@@ -44,6 +44,29 @@
   color: #fff;
 }
 
+.commit-actions .commit-gitmoji-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.commit-actions .commit-gitmoji-btn:hover:not(:disabled),
+.commit-actions .commit-gitmoji-btn.is-open {
+  border-color: var(--border-strong);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.commit-actions .commit-gitmoji-btn svg {
+  display: block;
+  flex: none;
+}
+
 .commit-submit-group {
   display: inline-flex;
   align-items: stretch;

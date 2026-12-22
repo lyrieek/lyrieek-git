@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from '../api'
 import type { ConfigGroup, ConfigGroupsResult, ConfigScope, GitEnvEntry } from '../types'
 import { messageOf } from '../use-repo-data'
+import { useUiSettings } from '../use-ui-settings'
+import UiSettingsSection from './UiSettingsSection'
 import './SettingsModal.css'
 
-type SettingsTab = 'config' | 'env'
+type SettingsTab = 'config' | 'env' | 'ui'
 
 interface SettingsModalProps {
   open: boolean
@@ -389,7 +391,81 @@ function EnvVarSection({
   )
 }
 
+function SettingsModalBody({
+  tab,
+  loading,
+  data,
+  envItems,
+  filter,
+  openLabel,
+  busy,
+  onOpenUiSettings,
+  onOpenInExplorer,
+  onSaveEntry,
+  onDeleteEntry,
+  onRunBusy,
+}: {
+  tab: SettingsTab
+  loading: boolean
+  data: ConfigGroupsResult | null
+  envItems: GitEnvEntry[] | null
+  filter: string
+  openLabel: string
+  busy: boolean
+  onOpenUiSettings: () => void
+  onOpenInExplorer: (scope: ConfigScope) => void
+  onSaveEntry: (scope: ConfigScope, key: string, value: string) => Promise<void>
+  onDeleteEntry: (scope: ConfigScope, key: string) => Promise<void>
+  onRunBusy: (action: () => Promise<unknown>) => Promise<void>
+}) {
+  if (tab === 'ui') {
+    return <UiSettingsSection openLabel={openLabel} onOpenSettingsFile={onOpenUiSettings} />
+  }
+  if (tab === 'config') {
+    if (loading && !data) return <div className="settings-empty">正在读取 Git 配置…</div>
+    if (!data) return null
+    return (
+      <>
+        <ConfigGroupSection
+          title="工作目录参数"
+          scope="local"
+          group={data.local}
+          filter={filter}
+          openLabel={openLabel}
+          busy={busy}
+          onOpenInExplorer={onOpenInExplorer}
+          onSaveEntry={onSaveEntry}
+          onDeleteEntry={onDeleteEntry}
+        />
+        <ConfigGroupSection
+          title="全局参数"
+          scope="global"
+          group={data.global}
+          filter={filter}
+          openLabel={openLabel}
+          busy={busy}
+          onOpenInExplorer={onOpenInExplorer}
+          onSaveEntry={onSaveEntry}
+          onDeleteEntry={onDeleteEntry}
+        />
+      </>
+    )
+  }
+  if (loading && !envItems) return <div className="settings-empty">正在读取环境变量…</div>
+  if (!envItems) return null
+  return (
+    <EnvVarSection
+      items={envItems}
+      filter={filter}
+      busy={busy}
+      onSetEnv={(key, value) => onRunBusy(() => api.setGitEnv(key, value))}
+      onUnsetEnv={(key) => onRunBusy(() => api.unsetGitEnv(key))}
+    />
+  )
+}
+
 export default function SettingsModal({ open, project, platform, onClose }: SettingsModalProps) {
+  const { reload: reloadUiSettings } = useUiSettings()
   const [tab, setTab] = useState<SettingsTab>('config')
   const [data, setData] = useState<ConfigGroupsResult | null>(null)
   const [envItems, setEnvItems] = useState<GitEnvEntry[] | null>(null)
@@ -403,7 +479,7 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
     setLoading(true)
     setError(null)
     try {
-      const [configRes, envRes] = await Promise.all([api.fetchConfigGroups(project), api.fetchGitEnv(project)])
+      const [configRes, envRes] = await Promise.all([api.fetchConfigGroups(project), api.fetchGitEnv(project), reloadUiSettings()])
       setData(configRes)
       setEnvItems(envRes.items)
     } catch (err) {
@@ -411,7 +487,7 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
     } finally {
       setLoading(false)
     }
-  }, [project])
+  }, [project, reloadUiSettings])
 
   useEffect(() => {
     if (!open) return
@@ -438,6 +514,15 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
     setError(null)
     try {
       await api.openConfigInExplorer(project, scope)
+    } catch (err) {
+      setError(messageOf(err))
+    }
+  }
+
+  async function handleOpenUiSettings() {
+    setError(null)
+    try {
+      await api.openUiSettingsInExplorer()
     } catch (err) {
       setError(messageOf(err))
     }
@@ -488,6 +573,9 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
             <button type="button" role="tab" aria-selected={tab === 'env'} className={tab === 'env' ? 'active' : ''} onClick={() => setTab('env')}>
               环境变量
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'ui'} className={tab === 'ui' ? 'active' : ''} onClick={() => setTab('ui')}>
+              界面设置
+            </button>
           </div>
           <div className="settings-head-actions">
             <button type="button" className="settings-mini-btn" onClick={loadAll} disabled={loading || busy}>
@@ -499,20 +587,22 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
           </div>
         </div>
 
-        <div className="settings-filter-bar">
-          <input
-            type="search"
-            className="settings-search"
-            placeholder={tab === 'config' ? '搜索配置项名称或值…' : '搜索环境变量名、值或说明…'}
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-          {filter ? (
-            <button type="button" className="settings-mini-btn" onClick={() => setFilter('')}>
-              清空
-            </button>
-          ) : null}
-        </div>
+        {tab === 'ui' ? null : (
+          <div className="settings-filter-bar">
+            <input
+              type="search"
+              className="settings-search"
+              placeholder={tab === 'config' ? '搜索配置项名称或值…' : '搜索环境变量名、值或说明…'}
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+            {filter ? (
+              <button type="button" className="settings-mini-btn" onClick={() => setFilter('')}>
+                清空
+              </button>
+            ) : null}
+          </div>
+        )}
 
         {error ? (
           <div className="settings-error" role="alert">
@@ -521,46 +611,20 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
         ) : null}
 
         <div className="settings-modal-body">
-          {tab === 'config' ? (
-            loading && !data ? (
-              <div className="settings-empty">正在读取 Git 配置…</div>
-            ) : data ? (
-              <>
-                <ConfigGroupSection
-                  title="工作目录参数"
-                  scope="local"
-                  group={data.local}
-                  filter={filter}
-                  openLabel={openLabel}
-                  busy={busy}
-                  onOpenInExplorer={handleOpenInExplorer}
-                  onSaveEntry={handleSaveEntry}
-                  onDeleteEntry={handleDeleteEntry}
-                />
-                <ConfigGroupSection
-                  title="全局参数"
-                  scope="global"
-                  group={data.global}
-                  filter={filter}
-                  openLabel={openLabel}
-                  busy={busy}
-                  onOpenInExplorer={handleOpenInExplorer}
-                  onSaveEntry={handleSaveEntry}
-                  onDeleteEntry={handleDeleteEntry}
-                />
-              </>
-            ) : null
-          ) : loading && !envItems ? (
-            <div className="settings-empty">正在读取环境变量…</div>
-          ) : envItems ? (
-            <EnvVarSection
-              items={envItems}
-              filter={filter}
-              busy={busy}
-              onSetEnv={(key, value) => runBusyAction(() => api.setGitEnv(key, value))}
-              onUnsetEnv={(key) => runBusyAction(() => api.unsetGitEnv(key))}
-            />
-          ) : null}
+          <SettingsModalBody
+            tab={tab}
+            loading={loading}
+            data={data}
+            envItems={envItems}
+            filter={filter}
+            openLabel={openLabel}
+            busy={busy}
+            onOpenUiSettings={handleOpenUiSettings}
+            onOpenInExplorer={handleOpenInExplorer}
+            onSaveEntry={handleSaveEntry}
+            onDeleteEntry={handleDeleteEntry}
+            onRunBusy={runBusyAction}
+          />
         </div>
       </div>
     </div>

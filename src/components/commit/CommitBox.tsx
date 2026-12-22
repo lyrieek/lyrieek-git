@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { CommitConfigKey, CommitOptions, GitConfigScope, RepoCommitDefaults, RepoCommitSetting, RepoIdentity } from '../types'
-import { DEFAULT_COMMIT_OPTIONS } from '../use-workspace-actions'
-import Tooltip, { type TooltipItem } from './Tooltip'
+import type { CommitConfigKey, CommitOptions, GitConfigScope, RepoCommitDefaults, RepoCommitSetting, RepoIdentity } from '../../types'
+import { useUiSettings } from '../../use-ui-settings'
+import { DEFAULT_COMMIT_OPTIONS } from '../../use-workspace-actions'
+import Tooltip, { type TooltipItem } from '../Tooltip'
+import { applyGitmojiInsert, type GitmojiEntry } from './gitmoji'
+import GitmojiPickerPopover from './GitmojiPickerPopover'
 import './CommitBox.css'
 
 interface CommitBoxProps {
@@ -26,6 +29,17 @@ function ChevronUpIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function SmileIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.9" />
+      <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="9" cy="10" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="10" r="1.2" fill="currentColor" />
     </svg>
   )
 }
@@ -302,9 +316,40 @@ export default function CommitBox({
   onPromoteCommitSetting,
   onCommit,
 }: CommitBoxProps) {
+  const { settings } = useUiSettings()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [gitmojiOpen, setGitmojiOpen] = useState(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const pendingCaretRef = useRef<number | null>(null)
+  const gitmojiBtnRef = useRef<HTMLButtonElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
   const hasExtraOptions = hasActiveCommitOptions(commitOptions)
+
+  function handleInsertGitmoji(entry: GitmojiEntry, keepOpen: boolean) {
+    const el = textareaRef.current
+    const start = pendingCaretRef.current ?? el?.selectionStart ?? message.length
+    const end = pendingCaretRef.current ?? el?.selectionEnd ?? message.length
+    const { next, caret } = applyGitmojiInsert(message, entry, {
+      format: settings.gitmoji.format,
+      insertPosition: settings.gitmoji.insertPosition,
+      autoPrefix: settings.gitmoji.autoPrefix,
+      selectionStart: start,
+      selectionEnd: end,
+    })
+    onChange(next)
+    if (keepOpen) {
+      pendingCaretRef.current = caret
+      return
+    }
+    pendingCaretRef.current = null
+    setGitmojiOpen(false)
+    globalThis.requestAnimationFrame(() => {
+      const target = textareaRef.current
+      if (!target) return
+      target.focus()
+      target.setSelectionRange(caret, caret)
+    })
+  }
 
   const signOffItem = buildConfigTooltip(
     '签名（Sign-off）',
@@ -332,7 +377,22 @@ export default function CommitBox({
 
   return (
     <div className="commit-box">
-      <textarea value={message} onChange={(event) => onChange(event.target.value)} placeholder="提交信息…" rows={3} />
+      <textarea
+        ref={textareaRef}
+        value={message}
+        onChange={(event) => {
+          pendingCaretRef.current = null
+          onChange(event.target.value)
+        }}
+        onFocus={() => {
+          pendingCaretRef.current = null
+        }}
+        onSelect={() => {
+          pendingCaretRef.current = null
+        }}
+        placeholder="提交信息…"
+        rows={3}
+      />
       <div className="commit-actions">
         <Tooltip item={signOffItem}>
           <label className="check">
@@ -346,6 +406,19 @@ export default function CommitBox({
             GPG
           </label>
         </Tooltip>
+        <button
+          ref={gitmojiBtnRef}
+          type="button"
+          className={`commit-gitmoji-btn${gitmojiOpen ? ' is-open' : ''}`}
+          aria-expanded={gitmojiOpen}
+          aria-label="插入 Gitmoji"
+          title="插入 Gitmoji"
+          onClick={() => setGitmojiOpen((prev) => !prev)}
+          disabled={busy}
+        >
+          <SmileIcon />
+          <span>Gitmoji</span>
+        </button>
         <div className="commit-submit-group" ref={groupRef}>
           <Tooltip item={commitItem}>
             <button type="button" className="primary commit-submit-btn" onClick={onCommit} disabled={busy || message.trim() === ''}>
@@ -365,6 +438,17 @@ export default function CommitBox({
           </button>
         </div>
       </div>
+
+      {gitmojiOpen ? (
+        <GitmojiPickerPopover
+          anchorRef={gitmojiBtnRef}
+          onSelect={handleInsertGitmoji}
+          onClose={() => {
+            pendingCaretRef.current = null
+            setGitmojiOpen(false)
+          }}
+        />
+      ) : null}
 
       {moreOpen ? (
         <CommitOptionsPopover

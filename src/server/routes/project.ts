@@ -15,6 +15,7 @@ import { promoteCommitConfigToGlobal, readRepoStatusExtras, type CommitConfigKey
 import { readRepoSize } from '../lib/repo-size.js'
 import { readRepoStats } from '../lib/repo-stats.js'
 import { loadProjects, resolveProject, saveProjects, selectProject, type ProjectSetting } from '../lib/settings.js'
+import { loadUiSettings, uiSettingsFile, updateUiSettings, type UiSettingsPatch } from '../lib/ui-settings.js'
 import { readStatus } from '../lib/status.js'
 
 function normalizeProjectKey(target: string): string {
@@ -504,10 +505,60 @@ function registerConfigEnvRoutes(server: FastifyInstance) {
   )
 }
 
+function registerUiSettingsRoutes(server: FastifyInstance) {
+  server.get('/api/settings/ui', () => {
+    return ok({
+      path: uiSettingsFile(),
+      platform: process.platform,
+      settings: loadUiSettings(),
+    })
+  })
+
+  server.get('/api/settings/ui/explorer', async () => {
+    const target = uiSettingsFile()
+    loadUiSettings()
+    await openInFileManager(target, true)
+    return ok({ path: target })
+  })
+
+  server.post<{ Body: UiSettingsPatch }>(
+    '/api/settings/ui',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            gitmoji: {
+              type: 'object',
+              properties: {
+                format: { type: 'string', enum: ['code', 'emoji'] },
+                insertPosition: { type: 'string', enum: ['start', 'cursor'] },
+                autoPrefix: { type: 'boolean' },
+                tooltipMode: { type: 'string', enum: ['tooltip', 'title'] },
+              },
+              additionalProperties: false,
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    (request) => {
+      const settings = updateUiSettings(request.body)
+      return ok({
+        path: uiSettingsFile(),
+        platform: process.platform,
+        settings,
+      })
+    },
+  )
+}
+
 export function registerProjectRoutes(server: FastifyInstance) {
   registerProjectCrudRoutes(server)
   registerProjectFsRoutes(server)
   registerProjectManageRoutes(server)
   registerGitConfigRoutes(server)
   registerConfigEnvRoutes(server)
+  registerUiSettingsRoutes(server)
 }
