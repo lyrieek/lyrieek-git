@@ -4,6 +4,7 @@ import type { RepoStatus } from '../types'
 import { messageOf } from '../use-repo-data'
 import { FetchIcon, forceItem, PullIcon, PushIcon } from './Toolbar'
 import Tooltip from './Tooltip'
+import './StatusBarRemote.css'
 
 interface StatusBarRemoteProps {
   project: string

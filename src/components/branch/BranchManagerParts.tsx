@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import type { BatchDeleteBranchesResponse, BranchMergeCheckResult, BranchOverlapDetail, BranchOverlapPair, BranchOverviewItem } from '../types'
+import type { BatchDeleteBranchesResponse, BranchMergeCheckResult, BranchOverlapDetail, BranchOverlapPair, BranchOverviewItem } from '../../types'
 import { formatDurationSpan, formatShortDate, formatShortDateTime, formatSpaceSummary, type TimelineWindow } from './branch-manager-format'
+import './branch-shared.css'
+import './BranchManagerParts.css'
 
 export {
   formatDurationSpan,

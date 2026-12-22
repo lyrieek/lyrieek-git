@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { CommandTimeFilter } from '../sidebar-filters'
 import type { CommandLogEntry } from '../types'
 import Tooltip from './Tooltip'
+import './CommandLogPanel.css'
 
 type CommandIconName = 'terminal' | 'ok' | 'fail' | 'folder' | 'clock' | 'duration' | 'rerun' | 'copy' | 'check'
 

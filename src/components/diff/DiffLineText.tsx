@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import './DiffLineText.css'
 
 const INITIAL_MAX_LINES = 3
 const EXPAND_STEP_LINES = 10

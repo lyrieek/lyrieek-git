@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Tooltip, { type TooltipItem } from './Tooltip'
 import type { RepoStatus } from '../types'
+import './ResetBox.css'
 
 interface ResetBoxProps {
   busy: boolean

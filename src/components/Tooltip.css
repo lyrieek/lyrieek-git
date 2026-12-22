@@ -1,0 +1,46 @@
+.tooltip {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip-panel {
+  position: fixed;
+  z-index: 200;
+  width: max-content;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+
+.tooltip-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.tooltip-description {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.tooltip-command {
+  margin-top: 8px;
+}
+
+.tooltip-command code {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow-x: auto;
+  white-space: pre;
+}

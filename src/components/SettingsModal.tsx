@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from '../api'
 import type { ConfigGroup, ConfigGroupsResult, ConfigScope, GitEnvEntry } from '../types'
 import { messageOf } from '../use-repo-data'
+import './SettingsModal.css'
 
 type SettingsTab = 'config' | 'env'
 

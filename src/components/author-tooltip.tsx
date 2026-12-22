@@ -1,5 +1,6 @@
 import type { LogFilterItem } from '../types'
 import type { TooltipItem } from './Tooltip'
+import './author-tooltip.css'
 
 export const AUTHOR_MERGED_TOOLTIP_PANEL_CLASS = 'author-merged-tooltip-panel'
 

@@ -1,4 +1,5 @@
 import Tooltip, { type TooltipItem } from './Tooltip'
+import './CheckboxList.css'
 
 export interface CheckboxListItem {
   key: string

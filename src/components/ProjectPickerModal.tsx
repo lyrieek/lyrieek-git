@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../api'
 import type { FsDirEntry, FsRoot, Project } from '../types'
 import { messageOf } from '../use-repo-data'
+import './ProjectPickerModal.css'
 
 interface ProjectPickerModalProps {
   open: boolean

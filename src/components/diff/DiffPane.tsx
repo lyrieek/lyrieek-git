@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import * as api from '../api'
-import type { ParsedDiffHunk, ParsedDiffLine, ProjectMeta } from '../types'
-import { messageOf } from '../use-repo-data'
+import * as api from '../../api'
+import type { ParsedDiffHunk, ParsedDiffLine, ProjectMeta } from '../../types'
+import { messageOf } from '../../use-repo-data'
 import {
   CONTEXT_STEP,
   HunkBottomBar,
@@ -15,6 +15,7 @@ import {
 } from './DiffHunkExpand'
 import DiffLineContextMenu, { type DiffContextTarget } from './DiffLineContextMenu'
 import DiffLineText from './DiffLineText'
+import './DiffPane.css'
 
 interface DiffPaneProps {
   project: string

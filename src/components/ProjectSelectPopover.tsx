@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Project } from '../types'
 import ProjectIcon from './ProjectIcon'
+import './ProjectSelectPopover.css'
 
 interface ProjectSelectPopoverProps {
   projects: Project[]

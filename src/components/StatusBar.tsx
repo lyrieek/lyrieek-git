@@ -3,6 +3,7 @@ import type { RemoteInfo } from '../api'
 import type { DiffFileStats, FileLastCommit, RepoSize, RepoStatus, RepoStatusExtras } from '../types'
 import StatusBarRemote from './StatusBarRemote'
 import Tooltip from './Tooltip'
+import './StatusBar.css'
 
 interface DiffDelta {
   additions: number

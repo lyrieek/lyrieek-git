@@ -17,7 +17,7 @@ import type {
 } from '../types'
 import { useLogFilter } from '../use-log-filter'
 import AuthorFilterModal from './AuthorFilterModal'
-import BranchPanel, { type BranchPanelActions } from './BranchPanel'
+import BranchPanel, { type BranchPanelActions } from './branch/BranchPanel'
 import ChangesPanel from './ChangesPanel'
 import CommandLogPanel from './CommandLogPanel'
 import CommitBox from './CommitBox'
@@ -25,6 +25,7 @@ import LogPanel from './LogPanel'
 import ResetBox from './ResetBox'
 import SidebarFilterPopover from './SidebarFilterPopover'
 import StashPanel from './StashPanel'
+import './Sidebar.css'
 
 export interface SidebarProps {
   project: string

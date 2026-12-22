@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import type { BranchCommitRef, BranchOverviewItem } from '../types'
+import type { BranchCommitRef, BranchOverviewItem } from '../../types'
 import { formatDurationSpan, formatRelativeTime, formatShortDateTime } from './branch-manager-format'
-import { formatBytes } from './StatusBar'
+import { formatBytes } from '../StatusBar'
+import './branch-shared.css'
+import './BranchOverviewCard.css'
 
 function BranchCommitBox({ label, commit, onInspectCommit }: { label: string; commit: BranchCommitRef; onInspectCommit: (hash: string) => void }) {
   const relative = formatRelativeTime(commit.date)

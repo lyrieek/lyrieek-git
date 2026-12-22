@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { BranchDetail, BranchInfo, RepoInProgress } from '../types'
+import type { BranchDetail, BranchInfo, RepoInProgress } from '../../types'
 import {
   BranchActionTray,
   BranchCreateBox,
@@ -8,6 +8,8 @@ import {
   BranchRemoteSection,
   remoteToLocalName,
 } from './BranchPanelParts'
+import './branch-shared.css'
+import './BranchPanel.css'
 
 export interface BranchPanelActions {
   onSwitch: (name: string) => void

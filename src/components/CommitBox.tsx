@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { CommitConfigKey, CommitOptions, GitConfigScope, RepoCommitDefaults, RepoCommitSetting, RepoIdentity } from '../types'
 import { DEFAULT_COMMIT_OPTIONS } from '../use-workspace-actions'
 import Tooltip, { type TooltipItem } from './Tooltip'
+import './CommitBox.css'
 
 interface CommitBoxProps {
   message: string

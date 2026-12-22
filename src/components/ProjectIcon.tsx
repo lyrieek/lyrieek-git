@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import './ProjectIcon.css'
 
 const CJK_RE = /[\u3400-\u9FFF]/u
 const MEANINGFUL_RE = /[\u3400-\u9FFFA-Za-z0-9]/u

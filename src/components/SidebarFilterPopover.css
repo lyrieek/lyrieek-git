@@ -1,0 +1,177 @@
+.popover.sidebar-filter-popover {
+  position: fixed;
+  right: auto;
+  z-index: 120;
+  width: 210px;
+}
+
+.popover.history-timeline-popover {
+  width: max-content;
+  min-width: 340px;
+  max-width: 80vw;
+  padding: 12px;
+}
+
+.popover.history-timeline-popover .popover-head {
+  font-size: 13.5px;
+  margin-bottom: 8px;
+}
+
+.history-timeline-scroll {
+  overflow-x: auto;
+  padding: 4px 2px 2px;
+}
+
+.history-timeline-grid {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-corner {
+  width: 32px;
+}
+
+.timeline-year-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.timeline-year-head::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--border-strong);
+}
+
+.timeline-dot {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.timeline-quarter-label {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+}
+
+.timeline-cell {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 13.5px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.timeline-cell.has-commits:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.timeline-cell.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.timeline-cell.empty-cell {
+  opacity: 0.4;
+  color: var(--text);
+  cursor: not-allowed;
+}
+
+.sidebar-filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.sidebar-filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-filter-option:hover {
+  background: var(--surface-2);
+}
+
+.sidebar-filter-option.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.popover.sidebar-filter-popover .popover-head {
+  align-items: center;
+}
+
+.popover.history-filter-popover {
+  width: max-content;
+  max-width: min(92vw, 860px);
+  padding: 10px;
+}
+
+.history-filter-cards {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.sidebar-filter-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.author-filter-card {
+  width: 200px;
+  flex: none;
+}
+
+.date-filter-card {
+  flex: 1;
+  min-width: 190px;
+}
+
+.popover.history-filter-popover.has-timeline .date-filter-card {
+  min-width: 280px;
+  max-width: 620px;
+}

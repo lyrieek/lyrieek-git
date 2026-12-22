@@ -1,4 +1,4 @@
-import type { BranchOverlapPair, BranchOverviewItem, BranchOverviewResult } from '../types'
+import type { BranchOverlapPair, BranchOverviewItem, BranchOverviewResult } from '../../types'
 import {
   BranchBatchCleanupBar,
   BranchOverlapDetailPane,
@@ -8,8 +8,10 @@ import {
   formatDurationSpan,
   formatShortDateTime,
 } from './BranchManagerParts'
-import { formatBytes } from './StatusBar'
+import { formatBytes } from '../StatusBar'
 import { useBranchManager, type BranchFilter, type ManagerTab } from './use-branch-manager'
+import './branch-shared.css'
+import './BranchManagerModal.css'
 
 interface BranchManagerModalProps {
   open: boolean

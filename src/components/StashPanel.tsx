@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Tooltip, { type TooltipItem } from './Tooltip'
 import type { StashEntry } from '../types'
+import './StashPanel.css'
 
 interface StashPanelProps {
   stashes: StashEntry[]

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import * as api from '../api'
-import type { BranchCompareResult, BranchInfo } from '../types'
-import { messageOf } from '../use-repo-data'
+import * as api from '../../api'
+import type { BranchCompareResult, BranchInfo } from '../../types'
+import { messageOf } from '../../use-repo-data'
+import './branch-shared.css'
+import './BranchCompareModal.css'
 
 interface BranchCompareModalProps {
   open: boolean

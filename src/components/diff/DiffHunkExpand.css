@@ -1,0 +1,38 @@
+.context-expand-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.context-expand-btn {
+  flex: 1;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-expand-btn:hover:not(:disabled) {
+  background: var(--accent-bg);
+}
+
+.context-collapse-btn {
+  flex: none;
+  padding: 4px 10px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.context-collapse-btn:hover:not(:disabled) {
+  background: var(--accent-bg);
+  color: var(--text-h);
+}

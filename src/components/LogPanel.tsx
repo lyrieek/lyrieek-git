@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { MenuIcon } from './ContextMenuIcons'
 import type { CommitEntry, ProjectMeta } from '../types'
+import './LogPanel.css'
 
 function shortDate(value: string): string {
   return value.slice(0, 19).replace('T', ' ')

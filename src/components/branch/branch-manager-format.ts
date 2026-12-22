@@ -1,5 +1,5 @@
-import type { BranchSpaceReport } from '../types'
-import { formatBytes } from './StatusBar'
+import type { BranchSpaceReport } from '../../types'
+import { formatBytes } from '../StatusBar'
 
 export type TimelineWindow = 'all' | '7d' | '30d' | '90d'
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import * as api from '../api'
+import * as api from '../../api'
 import type {
   CommitFileDiffResult,
   CommitFileSummary,
@@ -8,8 +8,8 @@ import type {
   FileLastCommit,
   ParsedDiffLine,
   ProjectMeta,
-} from '../types'
-import { messageOf } from '../use-repo-data'
+} from '../../types'
+import { messageOf } from '../../use-repo-data'
 import DiffLineContextMenu, { type DiffContextTarget } from './DiffLineContextMenu'
 import DiffLineText from './DiffLineText'
 import {
@@ -23,6 +23,8 @@ import {
   hunkRangeTop,
   type HunkExpandState,
 } from './DiffHunkExpand'
+import './DiffPane.css'
+import './CommitDiffPane.css'
 
 export interface CommitStatusBarData {
   diffStats: DiffFileStats | null

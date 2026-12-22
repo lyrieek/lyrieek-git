@@ -1,0 +1,233 @@
+.branch-row-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.branch-inline-edit {
+  gap: 4px;
+}
+
+.branch-inline-edit input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 13px;
+}
+
+.branch-delete-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 5px 8px 6px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.branch-force-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  cursor: pointer;
+}
+
+.branch-create-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.branch-create-box .create-row {
+  padding-bottom: 4px;
+}
+
+.branch-from-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.branch-from-row label {
+  flex: none;
+  opacity: 0.75;
+}
+
+.branch-from-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 12.5px;
+}
+
+.branch-remote-title {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.branch-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.branch-inprogress-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 4px 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+  color: var(--text-h);
+}
+
+.branch-inprogress-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.branch-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px 5px;
+  font-size: 12px;
+  color: var(--text);
+  opacity: 0.88;
+}
+
+.branch-meta-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-meta-chip.is-gone {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+
+.branch-meta-chip.is-merged {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.branch-meta-ab {
+  font-family: var(--mono);
+  font-size: 12px;
+  opacity: 0.92;
+}
+
+.branch-meta-commit {
+  font-family: var(--mono);
+  opacity: 0.7;
+}
+
+.branch-action-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 2px 6px 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.branch-tray-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.branch-tray-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.branch-upstream-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-1, var(--surface));
+  color: var(--text-h);
+  font-size: 12.5px;
+}
+
+.branch-delete-hint {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Polished BranchPanel enhancements */
+.branch-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.branch-row-group {
+  border-radius: 6px;
+  transition: background-color 0.14s ease;
+}
+
+.branch-row-group.is-open {
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+}
+
+.branch-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0.45;
+  transition: opacity 0.14s ease;
+}
+
+.branch-row-group:hover .branch-row-actions,
+.branch-row-group:focus-within .branch-row-actions,
+.branch-row-group.is-open .branch-row-actions {
+  opacity: 1;
+}
+
+.branch-tray-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  opacity: 0.78;
+  letter-spacing: 0.2px;
+}

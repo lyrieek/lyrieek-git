@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as api from './api'
-import type { CommitStatusBarData } from './components/CommitDiffPane'
+import type { CommitStatusBarData } from './components/diff/CommitDiffPane'
 import type { DiffFileStats, FileChange, FileLastCommit, RepoStatus } from './types'
 
 function computeDiffDelta(diff: string, raw: boolean): { additions: number; deletions: number } | null {

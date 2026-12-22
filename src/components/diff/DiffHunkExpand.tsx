@@ -1,4 +1,5 @@
-import type { ParsedDiffHunk, ParsedDiffLine } from '../types'
+import type { ParsedDiffHunk, ParsedDiffLine } from '../../types'
+import './DiffHunkExpand.css'
 
 export const CONTEXT_STEP = 10
 

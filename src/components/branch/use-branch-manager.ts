@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import * as api from '../api'
+import * as api from '../../api'
 import type {
   BatchDeleteBranchesResponse,
   BranchMergeCheckResult,
@@ -8,8 +8,8 @@ import type {
   BranchOverviewItem,
   BranchOverviewResult,
   RemoteUpdateCheckItem,
-} from '../types'
-import { messageOf } from '../use-repo-data'
+} from '../../types'
+import { messageOf } from '../../use-repo-data'
 import { formatSpaceSummary, type TimelineWindow } from './branch-manager-format'
 
 export type ManagerTab = 'overview' | 'overlap' | 'remote'

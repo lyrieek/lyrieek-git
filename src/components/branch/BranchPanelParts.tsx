@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { BranchDetail, RepoInProgress } from '../types'
+import type { BranchDetail, RepoInProgress } from '../../types'
 
 export function remoteToLocalName(remote: string): string {
   const slash = remote.indexOf('/')

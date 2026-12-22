@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { CommitEntry, FileChange, RepoStatus } from '../types'
 import type { PendingBranchSwitch } from '../use-branch-switch'
+import './AppModals.css'
 
 interface AppModalsProps {
   stashPromptEntry: CommitEntry | null

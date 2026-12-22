@@ -1,0 +1,234 @@
+.modal-panel.author-filter-modal {
+  width: min(820px, 94vw);
+  min-height: 60vh;
+  max-height: 85vh;
+}
+
+.author-filter-modal .modal-head {
+  padding: 14px 18px;
+}
+
+.author-filter-modal .modal-title {
+  font-size: 16px;
+}
+
+.author-filter-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.author-dedup-trigger {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.author-dedup-trigger:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.author-dedup-trigger.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.author-filter-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.author-filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.author-filter-search {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.author-filter-meta {
+  flex: none;
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0.78;
+}
+
+.author-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.author-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.author-sort-btn:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.author-sort-btn.active {
+  color: var(--accent);
+}
+
+.author-sort-indicator {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.author-table-col-name {
+  flex: 1;
+  justify-content: flex-start;
+}
+
+.author-table-col-count {
+  flex: none;
+  justify-content: flex-end;
+}
+
+.author-virtual-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 12px;
+}
+
+.author-virtual-spacer {
+  position: relative;
+  width: 100%;
+}
+
+.author-virtual-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+}
+
+.author-virtual-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.author-virtual-row:hover {
+  background: var(--surface-2);
+}
+
+.author-virtual-row.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.author-virtual-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.author-virtual-main input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+
+.author-virtual-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+}
+
+.author-virtual-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  opacity: 0.62;
+}
+
+.author-merged-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.author-virtual-count {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  opacity: 0.78;
+}
+
+.author-virtual-tooltip {
+  display: block;
+  width: 100%;
+}
+
+.author-virtual-tooltip > .author-virtual-row {
+  width: 100%;
+}

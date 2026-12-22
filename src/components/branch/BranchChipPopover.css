@@ -1,0 +1,7 @@
+.chip-btn {
+  cursor: pointer;
+}
+
+.chip-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}

@@ -3,6 +3,7 @@ import * as api from '../api'
 import type { RepoSize, RepoStats, RepoStatsBreakdownItem } from '../types'
 import { messageOf } from '../use-repo-data'
 import { formatBytes } from './StatusBar'
+import './RepoStatsModal.css'
 
 interface RepoStatsModalProps {
   open: boolean

@@ -3,6 +3,7 @@ import { buildExtensionFilter, type CommandTimeFilter, type HistoryFilter } from
 import type { FileChange, LogFilterSummary, Tab } from '../types'
 import { AUTHOR_MERGED_TOOLTIP_PANEL_CLASS, buildMergedAuthorTooltip } from './author-tooltip'
 import CheckboxList, { type CheckboxListItem } from './CheckboxList'
+import './SidebarFilterPopover.css'
 
 const TIME_OPTIONS: { id: CommandTimeFilter; label: string }[] = [
   { id: '3m', label: '3分钟内' },

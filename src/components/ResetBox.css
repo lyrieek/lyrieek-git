@@ -1,0 +1,80 @@
+.commit-box-reset {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.reset-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.reset-confirm-head {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin-bottom: 8px;
+}
+
+.reset-confirm-body {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+
+.reset-confirm-body p {
+  margin: 0 0 6px 0;
+}
+
+.reset-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.reset-note-safe {
+  border: 1px solid var(--border-strong);
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+
+.reset-confirm-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reset-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.reset-cancel {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.reset-ok {
+  padding: 8px 20px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+}
+
+.reset-ok:hover:not(:disabled) {
+  background: #b91c1c;
+}

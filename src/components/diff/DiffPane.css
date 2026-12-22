@@ -1,0 +1,108 @@
+.diff-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.diff-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.diff {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.diff-line {
+  padding: 0 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.diff-line.add {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+
+.diff-line.del {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+
+.diff-line.hunk {
+  color: var(--accent-2);
+}
+
+.diff-line.meta {
+  opacity: 0.7;
+}
+
+.diff-line.selectable {
+  cursor: pointer;
+}
+
+.diff-line.selectable:hover {
+  box-shadow: inset 2px 0 0 var(--border-strong);
+}
+
+.diff-line.selected {
+  background: var(--accent-bg) !important;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.diff-toast {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+}
+
+.diff-toast.notice {
+  background: var(--diff-add-bg);
+  color: var(--diff-add-fg);
+}
+
+.diff-toast.warn {
+  background: var(--diff-del-bg);
+  color: var(--diff-del-fg);
+}
+
+.diff-ln {
+  flex: none;
+  width: 44px;
+  padding: 0 6px;
+  text-align: right;
+  font-size: 13px;
+  opacity: 0.5;
+  user-select: none;
+}
+
+.diff-sign {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  user-select: none;
+}

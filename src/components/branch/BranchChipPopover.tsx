@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BranchInfo, RepoStatus } from '../types'
+import type { BranchInfo, RepoStatus } from '../../types'
+import './branch-shared.css'
+import './BranchChipPopover.css'
 
 interface BranchChipPopoverProps {
   status: RepoStatus | null

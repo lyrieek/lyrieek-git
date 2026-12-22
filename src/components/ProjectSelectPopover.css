@@ -1,0 +1,97 @@
+.project-select-label {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-select-chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+
+.popover.project-select-popover {
+  width: 360px;
+}
+
+.popover.project-select-popover .popover-head {
+  font-size: 13px;
+}
+
+.popover.project-select-popover input {
+  padding: 7px 10px;
+  font-size: 14px;
+}
+
+.popover.project-select-popover .popover-list {
+  max-height: 460px;
+}
+
+.popover.project-select-popover .project-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.popover button.project-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  text-align: left;
+}
+
+.popover button.project-option:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--text-h);
+}
+
+.popover button.project-option.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.project-option-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-option-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.project-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.project-option-check {
+  flex: none;
+  font-size: 13px;
+}
+
+.project-option-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  opacity: 0.72;
+}

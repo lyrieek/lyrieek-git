@@ -1,8 +1,9 @@
 import AssumeUnchanged from './AssumeUnchanged'
-import BranchChipPopover from './BranchChipPopover'
+import BranchChipPopover from './branch/BranchChipPopover'
 import ProjectSelectPopover from './ProjectSelectPopover'
 import Tooltip, { type TooltipItem } from './Tooltip'
 import type { BranchInfo, Project, RepoStatus } from '../types'
+import './Toolbar.css'
 
 interface ToolbarProps {
   projects: Project[]

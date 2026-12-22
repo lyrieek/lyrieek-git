@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import * as api from '../api'
-import type { ProjectMeta } from '../types'
-import { MenuIcon } from './ContextMenuIcons'
+import * as api from '../../api'
+import type { ProjectMeta } from '../../types'
+import { MenuIcon } from '../ContextMenuIcons'
 
 export const MAX_COPY_LINE_CHARS = 100_000
 

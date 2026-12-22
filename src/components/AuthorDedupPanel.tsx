@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AuthorDuplicateGroup, AuthorDuplicateMember, LogFilterItem } from '../types'
 import Tooltip from './Tooltip'
+import './AuthorDedupPanel.css'
 
 interface AuthorDedupPanelProps {
   authors: LogFilterItem[]

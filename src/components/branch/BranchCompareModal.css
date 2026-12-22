@@ -1,0 +1,162 @@
+.branch-compare-modal {
+  width: min(1040px, calc(100vw - 48px));
+  height: min(88vh, 860px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+}
+
+.branch-compare-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-compare-picker {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.branch-compare-picker select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 13.5px;
+}
+
+.branch-compare-body {
+  padding: 14px 16px 18px;
+  overflow: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.branch-compare-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+
+.branch-compare-error {
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+.branch-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+
+.branch-compare-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.branch-compare-col h4 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: var(--text-h);
+}
+
+.branch-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.branch-compare-commit {
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.branch-compare-commit:hover {
+  border-color: var(--border-strong);
+  background: var(--accent-bg);
+}
+
+.branch-compare-author {
+  font-size: 12px;
+  opacity: 0.78;
+}
+
+.branch-compare-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  background: var(--surface-2);
+}
+
+.branch-file-status {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  width: 18px;
+  text-align: center;
+}
+
+.branch-file-status.st-a {
+  color: var(--add, #16a34a);
+}
+
+.branch-file-status.st-d {
+  color: var(--danger);
+}
+
+.branch-file-status.st-m,
+.branch-file-status.st-r {
+  color: var(--accent);
+}
+
+@media (min-width: 1440px) {
+  .modal-panel.branch-compare-modal {
+    width: min(1240px, calc(100vw - 64px));
+    height: min(90vh, 920px);
+  }
+}
+
+@media (min-width: 1920px) {
+  .modal-panel.branch-compare-modal {
+    width: min(1360px, calc(100vw - 80px));
+    height: min(90vh, 960px);
+    font-size: 14.5px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .modal-panel.branch-compare-modal {
+    width: min(1450px, calc(100vw - 120px));
+    height: min(90vh, 1220px);
+    font-size: 15.5px;
+  }
+}

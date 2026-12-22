@@ -1,6 +1,8 @@
-import type { RemoteBranchDetail, RemoteUpdateCheckItem } from '../types'
+import type { RemoteBranchDetail, RemoteUpdateCheckItem } from '../../types'
 import { formatRelativeTime, formatShortDateTime } from './branch-manager-format'
 import { remoteToLocalName, splitRemoteRef } from './BranchPanelParts'
+import './branch-shared.css'
+import './BranchRemoteManagerTab.css'
 
 function RemoteStatusBadge({ status }: { status?: RemoteUpdateCheckItem }) {
   if (!status) return null

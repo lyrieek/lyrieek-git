@@ -3,6 +3,7 @@ import type { AuthorDuplicateGroup, LogFilterItem } from '../types'
 import { AuthorDedupPanel, ManualAuthorMergePanel } from './AuthorDedupPanel'
 import { AUTHOR_MERGED_TOOLTIP_PANEL_CLASS, buildMergedAuthorTooltip } from './author-tooltip'
 import Tooltip from './Tooltip'
+import './AuthorFilterModal.css'
 
 interface AuthorFilterModalProps {
   open: boolean
