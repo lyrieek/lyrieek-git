@@ -1,6 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { CommitConfigKey, CommitOptions, GitConfigScope, RepoCommitDefaults, RepoCommitSetting, RepoIdentity } from '../../types'
+import type {
+  CommitConfigKey,
+  CommitOptions,
+  GitConfigScope,
+  RepoCommitDefaults,
+  RepoCommitSetting,
+  RepoIdentity,
+  RepoInProgress,
+  RepoStatus,
+} from '../../types'
 import { useUiSettings } from '../../use-ui-settings'
 import { DEFAULT_COMMIT_OPTIONS } from '../../use-workspace-actions'
 import Tooltip, { type TooltipItem } from '../Tooltip'
@@ -9,10 +18,14 @@ import GitmojiPickerPopover from './GitmojiPickerPopover'
 import './CommitBox.css'
 
 interface CommitBoxProps {
+  project: string
+  status: RepoStatus | null
+  inProgress: RepoInProgress
   message: string
   busy: boolean
   signOff: boolean
   gpg: boolean
+  gpgChecking?: boolean
   commitDefaults: RepoCommitDefaults | null
   identity: RepoIdentity | null
   commitOptions: CommitOptions
@@ -138,12 +151,18 @@ function CommitOptionsPopover({
   anchorRef,
   identity,
   options,
+  signOff,
+  signOffItem,
+  onSignOff,
   onChange,
   onClose,
 }: {
   anchorRef: React.RefObject<HTMLDivElement | null>
   identity: RepoIdentity | null
   options: CommitOptions
+  signOff: boolean
+  signOffItem: TooltipItem
+  onSignOff: (value: boolean) => void
   onChange: (next: CommitOptions) => void
   onClose: () => void
 }) {
@@ -186,7 +205,8 @@ function CommitOptionsPopover({
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
       const target = event.target as Node
-      if (!anchorRef.current?.contains(target) && !panelRef.current?.contains(target)) onClose()
+      const insideTooltip = target instanceof Element && Boolean(target.closest('.tooltip-panel'))
+      if (!anchorRef.current?.contains(target) && !panelRef.current?.contains(target) && !insideTooltip) onClose()
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -280,6 +300,12 @@ function CommitOptionsPopover({
       </div>
 
       <div className="commit-options-checks">
+        <Tooltip item={signOffItem}>
+          <label className="check">
+            <input type="checkbox" checked={signOff} onChange={(event) => onSignOff(event.target.checked)} />
+            <span>署名确认 / 追加 Signed-off-by (-s)</span>
+          </label>
+        </Tooltip>
         <label className="check">
           <input type="checkbox" checked={options.allowEmpty} onChange={(event) => onChange({ ...options, allowEmpty: event.target.checked })} />
           <span>允许空提交 (--allow-empty)</span>
@@ -301,10 +327,14 @@ function CommitOptionsPopover({
 }
 
 export default function CommitBox({
+  project,
+  status,
+  inProgress,
   message,
   busy,
   signOff,
   gpg,
+  gpgChecking = false,
   commitDefaults,
   identity,
   commitOptions,
@@ -323,7 +353,7 @@ export default function CommitBox({
   const pendingCaretRef = useRef<number | null>(null)
   const gitmojiBtnRef = useRef<HTMLButtonElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
-  const hasExtraOptions = hasActiveCommitOptions(commitOptions)
+  const hasExtraOptions = hasActiveCommitOptions(commitOptions) || signOff !== (commitDefaults?.signOff.enabled ?? false)
 
   function handleInsertGitmoji(entry: GitmojiEntry, keepOpen: boolean) {
     const el = textareaRef.current
@@ -394,16 +424,10 @@ export default function CommitBox({
         rows={3}
       />
       <div className="commit-actions">
-        <Tooltip item={signOffItem}>
-          <label className="check">
-            <input type="checkbox" checked={signOff} onChange={(event) => onSignOff(event.target.checked)} />
-            Sign-off
-          </label>
-        </Tooltip>
         <Tooltip item={gpgItem}>
           <label className="check">
-            <input type="checkbox" checked={gpg} onChange={(event) => onGpg(event.target.checked)} />
-            GPG
+            <input type="checkbox" checked={gpg} disabled={gpgChecking} onChange={(event) => onGpg(event.target.checked)} />
+            <span>{gpgChecking ? 'GPG 检查中…' : 'GPG'}</span>
           </label>
         </Tooltip>
         <button
@@ -442,6 +466,10 @@ export default function CommitBox({
       {gitmojiOpen ? (
         <GitmojiPickerPopover
           anchorRef={gitmojiBtnRef}
+          project={project}
+          changes={status?.changes ?? []}
+          commitOptions={commitOptions}
+          inProgress={inProgress}
           onSelect={handleInsertGitmoji}
           onClose={() => {
             pendingCaretRef.current = null
@@ -455,6 +483,9 @@ export default function CommitBox({
           anchorRef={groupRef}
           identity={identity}
           options={commitOptions}
+          signOff={signOff}
+          signOffItem={signOffItem}
+          onSignOff={onSignOff}
           onChange={onCommitOptions}
           onClose={() => setMoreOpen(false)}
         />

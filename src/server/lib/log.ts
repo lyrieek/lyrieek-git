@@ -1,4 +1,5 @@
 import { runGit } from './git.js'
+import { getGitmojiFrequencyStats, subjectMatchesGitmojis } from './gitmoji-stats.js'
 import { assertRef } from './refs.js'
 import { resolveAuthorAlias } from './settings.js'
 
@@ -16,7 +17,8 @@ interface AuthorStat {
   mergedDetails: Map<string, Set<string>>
 }
 
-function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>) {
+function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>, maxVisibleAuthors = 10) {
+  const safeMax = Math.min(Math.max(Math.trunc(maxVisibleAuthors) || 10, 3), 50)
   const sorted = [...statsMap.entries()].toSorted((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
   const allAuthors = sorted.map(([author, stat]) => {
     const emails = [...stat.emails].toSorted()
@@ -84,7 +86,7 @@ function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>) {
     })
     .toSorted((a, b) => b.members.length - a.members.length || a.email.localeCompare(b.email))
 
-  if (sorted.length <= 10) {
+  if (sorted.length <= safeMax) {
     return {
       authors: allAuthors,
       allAuthors,
@@ -93,12 +95,13 @@ function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>) {
     }
   }
 
-  const topNine = sorted.slice(0, 9)
-  const rest = sorted.slice(9)
+  const keepCount = Math.max(1, safeMax - 1)
+  const topSlice = sorted.slice(0, keepCount)
+  const rest = sorted.slice(keepCount)
   const restCount = rest.reduce((sum, [, stat]) => sum + stat.count, 0)
   return {
     authors: [
-      ...allAuthors.slice(0, 9),
+      ...allAuthors.slice(0, keepCount),
       {
         key: OTHER_AUTHORS_KEY,
         label: '其他人',
@@ -107,12 +110,20 @@ function buildAuthorFilterSummary(statsMap: Map<string, AuthorStat>) {
       },
     ],
     allAuthors,
-    topAuthors: topNine.map(([author]) => author),
+    topAuthors: topSlice.map(([author]) => author),
     duplicateGroups,
   }
 }
 
-export async function getLogFilterSummary(base: string, authorAliases: Record<string, string>, ref?: string) {
+export interface LogFilterOptions {
+  maxVisibleAuthors?: number
+  gitmojiScanLimit?: number
+  gitmojiTopCount?: number
+}
+
+export async function getLogFilterSummary(base: string, authorAliases: Record<string, string>, ref?: string, options: LogFilterOptions = {}) {
+  const scanLimit = options.gitmojiScanLimit ?? 3000
+  const topCount = options.gitmojiTopCount ?? 10
   const args = ['log', '--no-color', `--pretty=format:${LOG_FILTER_FORMAT}`]
   if (ref) args.push(assertRef(ref))
 
@@ -131,6 +142,7 @@ export async function getLogFilterSummary(base: string, authorAliases: Record<st
       quarterCounts: {},
       authorAliases,
       duplicateGroups: [],
+      gitmojis: { scanned: 0, limit: scanLimit, top: [], items: [] },
     }
   }
 
@@ -191,7 +203,8 @@ export async function getLogFilterSummary(base: string, authorAliases: Record<st
     for (let y = minYear; y <= maxYear; y++) years.push(y)
   }
 
-  const { authors, allAuthors, topAuthors, duplicateGroups } = buildAuthorFilterSummary(authorStats)
+  const { authors, allAuthors, topAuthors, duplicateGroups } = buildAuthorFilterSummary(authorStats, options.maxVisibleAuthors)
+  const gitmojis = await getGitmojiFrequencyStats(base, ref, scanLimit, topCount)
   return {
     total,
     allToday,
@@ -202,6 +215,7 @@ export async function getLogFilterSummary(base: string, authorAliases: Record<st
     quarterCounts,
     authorAliases,
     duplicateGroups,
+    gitmojis,
   }
 }
 
@@ -213,14 +227,16 @@ export interface LogQueryOptions {
   until?: string
   selectedAuthors: string[]
   topAuthors: Set<string>
+  selectedGitmojis: Set<string>
 }
 
 export async function queryLogEntries(base: string, authorAliases: Record<string, string>, options: LogQueryOptions) {
-  const { size, skip, ref, since, until, selectedAuthors, topAuthors } = options
+  const { size, skip, ref, since, until, selectedAuthors, topAuthors, selectedGitmojis } = options
+  const hasPostFilter = selectedAuthors.length > 0 || selectedGitmojis.size > 0
   const args = ['log', '--no-color', `--pretty=format:${LOG_FORMAT}`]
   if (since) args.push(`--since=${since}`)
   if (until) args.push(`--until=${until}`)
-  if (selectedAuthors.length === 0) {
+  if (!hasPostFilter) {
     args.push('-n', String(size), `--skip=${skip}`)
   }
   if (ref) args.push(assertRef(ref))
@@ -247,6 +263,13 @@ export async function queryLogEntries(base: string, authorAliases: Record<string
       if (selectedAuthors.includes(entry.author)) return true
       return includeOther && !topAuthors.has(entry.author)
     })
+  }
+
+  if (selectedGitmojis.size > 0) {
+    entries = entries.filter((entry) => subjectMatchesGitmojis(entry.subject, selectedGitmojis))
+  }
+
+  if (hasPostFilter) {
     entries = entries.slice(skip, skip + size)
   }
 

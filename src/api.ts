@@ -9,6 +9,7 @@ import type {
   CommandLogEntry,
   CommandRerunResult,
   CommitConfigKey,
+  CommitDiffSignals,
   CommitEntry,
   CommitFileDiffResult,
   CommitSummaryResult,
@@ -20,6 +21,8 @@ import type {
   FsDirsResponse,
   FsRoot,
   GitEnvResult,
+  GitmojiFrequencyStats,
+  GpgCheckResult,
   LogFilterSummary,
   LineEndingKind,
   Project,
@@ -120,6 +123,7 @@ export interface FetchLogOptions {
   until?: string
   authors?: string[]
   topAuthors?: string[]
+  gitmojis?: string[]
 }
 
 export function fetchLog(project: string, sizeOrOptions: number | FetchLogOptions = 40): Promise<CommitEntry[]> {
@@ -133,11 +137,16 @@ export function fetchLog(project: string, sizeOrOptions: number | FetchLogOption
   if (opts.until) params.until = opts.until
   if (opts.authors && opts.authors.length > 0) params.authors = JSON.stringify(opts.authors)
   if (opts.topAuthors && opts.topAuthors.length > 0) params.topAuthors = JSON.stringify(opts.topAuthors)
+  if (opts.gitmojis && opts.gitmojis.length > 0) params.gitmojis = JSON.stringify(opts.gitmojis)
   return request<CommitEntry[]>(`/log${query(params)}`)
 }
 
 export function fetchLogFilters(project: string): Promise<LogFilterSummary> {
   return request<LogFilterSummary>(`/log/filters${query({ project })}`)
+}
+
+export function fetchGitmojiStats(project: string): Promise<GitmojiFrequencyStats> {
+  return request<GitmojiFrequencyStats>(`/log/gitmoji-stats${query({ project })}`)
 }
 
 export function saveAuthorAliases(project: string, aliases: Record<string, string>): Promise<{ authorAliases: Record<string, string> }> {
@@ -447,4 +456,12 @@ export function updateUiSettings(patch: UiSettingsPatch): Promise<UiSettingsResu
 
 export function openUiSettingsInExplorer(): Promise<{ path: string }> {
   return request<{ path: string }>('/settings/ui/explorer')
+}
+
+export function fetchCommitDiffSignals(project: string): Promise<CommitDiffSignals> {
+  return request<CommitDiffSignals>(`/commit/staged-signals${query({ project })}`)
+}
+
+export function checkGpgAvailability(project: string): Promise<GpgCheckResult> {
+  return request<GpgCheckResult>(`/gpg/check${query({ project })}`)
 }

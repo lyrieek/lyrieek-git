@@ -50,6 +50,7 @@ export interface SidebarProps {
     message: string
     signOff: boolean
     gpg: boolean
+    gpgChecking?: boolean
     commitDefaults: RepoCommitDefaults | null
     identity: RepoIdentity | null
     commitOptions: CommitOptions
@@ -282,10 +283,12 @@ export default function Sidebar({
       logFiltersLoading={logFilter.logFiltersLoading}
       selectedExtensions={selectedExtensions}
       selectedAuthors={logFilter.selectedAuthors}
+      selectedGitmojis={logFilter.selectedGitmojis}
       commandTimeFilter={commandTimeFilter}
       historyFilter={logFilter.historyFilter}
       onChangeExtensions={setSelectedExtensions}
       onChangeAuthors={logFilter.setSelectedAuthors}
+      onChangeGitmojis={logFilter.setSelectedGitmojis}
       onOpenAuthorSettings={() => {
         setFilterAnchor(null)
         setAuthorModalOpen(true)
@@ -356,10 +359,14 @@ export default function Sidebar({
 
       {tab === 'changes' ? (
         <CommitBox
+          project={project}
+          status={data.status}
+          inProgress={data.inProgress}
           message={commit.message}
           busy={busy}
           signOff={commit.signOff}
           gpg={commit.gpg}
+          gpgChecking={commit.gpgChecking}
           commitDefaults={commit.commitDefaults}
           identity={commit.identity}
           commitOptions={commit.commitOptions}

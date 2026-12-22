@@ -9,6 +9,7 @@ import { resolveSafe } from '../lib/paths.js'
 import { assertRef } from '../lib/refs.js'
 import { readCommitFileStats } from '../lib/repo-meta.js'
 import { resolveProject } from '../lib/settings.js'
+import { readCommitDiffSignals } from '../lib/staged-signals.js'
 
 const COMMIT_TIMEOUT = 120_000
 const MAX_SHOW_BYTES = 1024 * 1024
@@ -98,6 +99,11 @@ export function registerCommitRoutes(server: FastifyInstance) {
       throw new HttpError(413, `Output is larger than ${MAX_SHOW_BYTES} bytes`)
     }
     return ok({ ref, path: relative, content: result.stdout })
+  })
+
+  server.get<{ Querystring: { project?: string } }>('/api/commit/staged-signals', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok(await readCommitDiffSignals(base))
   })
 
   server.get<{ Querystring: { project?: string; ref: string } }>('/api/commit/summary', async (request) => {

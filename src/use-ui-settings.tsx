@@ -7,8 +7,15 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   gitmoji: {
     format: 'code',
     insertPosition: 'start',
-    autoPrefix: false,
+    autoPrefix: true,
     tooltipMode: 'tooltip',
+    statsScanLimit: 3000,
+    topCount: 10,
+  },
+  historyFilter: {
+    topAuthorCount: 10,
+    pageSize: 200,
+    gitmojiGridCols: 5,
   },
 }
 
@@ -37,6 +44,7 @@ const UiSettingsContext = createContext<UiSettingsContextValue>({
 function mergeSettings(current: UiSettings, patch: UiSettingsPatch): UiSettings {
   return {
     gitmoji: patch.gitmoji ? { ...current.gitmoji, ...patch.gitmoji } : { ...current.gitmoji },
+    historyFilter: patch.historyFilter ? { ...current.historyFilter, ...patch.historyFilter } : { ...current.historyFilter },
   }
 }
 

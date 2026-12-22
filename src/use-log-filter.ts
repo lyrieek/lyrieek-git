@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as api from './api'
 import { buildTimeBounds, type HistoryFilter } from './sidebar-filters'
 import type { CommitEntry, LogFilterSummary } from './types'
+import { useUiSettings } from './use-ui-settings'
 
 interface UseLogFilterOptions {
   project: string
@@ -11,20 +12,27 @@ interface UseLogFilterOptions {
 }
 
 export function useLogFilter({ project, active, log, onRefreshLog }: UseLogFilterOptions) {
+  const { settings } = useUiSettings()
+  const { statsScanLimit, topCount } = settings.gitmoji
+  const { topAuthorCount, pageSize } = settings.historyFilter
   const [selectedAuthors, setSelectedAuthors] = useState<string[]>([])
+  const [selectedGitmojis, setSelectedGitmojis] = useState<string[]>([])
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter | null>(null)
   const [logFilters, setLogFilters] = useState<LogFilterSummary | null>(null)
   const [logFiltersLoading, setLogFiltersLoading] = useState(false)
   const [filteredLog, setFilteredLog] = useState<CommitEntry[] | null>(null)
   const [filteredLogLoading, setFilteredLogLoading] = useState(false)
 
+  // 切换项目时重置全部筛选条件与缓存结果
   useEffect(() => {
     setSelectedAuthors([])
+    setSelectedGitmojis([])
     setHistoryFilter(null)
     setLogFilters(null)
     setFilteredLog(null)
   }, [project])
 
+  // 拉取作者、季度与 Gitmoji 频率汇总；界面设置中的扫描/展示数量变动时也会重新统计
   useEffect(() => {
     if (!active || !project) return
     let cancelled = false
@@ -49,10 +57,11 @@ export function useLogFilter({ project, active, log, onRefreshLog }: UseLogFilte
     return () => {
       cancelled = true
     }
-  }, [active, project, log])
+  }, [active, project, log, statsScanLimit, topCount, topAuthorCount])
 
-  const hasActiveFilter = historyFilter !== null || selectedAuthors.length > 0
+  const hasActiveFilter = historyFilter !== null || selectedAuthors.length > 0 || selectedGitmojis.length > 0
 
+  // 任意筛选条件激活时按最新配置（如 pageSize）重新查询提交列表
   useEffect(() => {
     if (!active || !project || !hasActiveFilter) {
       setFilteredLog(null)
@@ -64,11 +73,12 @@ export function useLogFilter({ project, active, log, onRefreshLog }: UseLogFilte
     const bounds = buildTimeBounds(historyFilter)
     api
       .fetchLog(project, {
-        size: 200,
+        size: pageSize,
         since: bounds.since,
         until: bounds.until,
         authors: selectedAuthors,
         topAuthors: logFilters?.topAuthors,
+        gitmojis: selectedGitmojis,
       })
       .then((entries) => {
         if (!cancelled) setFilteredLog(entries)
@@ -82,8 +92,9 @@ export function useLogFilter({ project, active, log, onRefreshLog }: UseLogFilte
     return () => {
       cancelled = true
     }
-  }, [active, project, hasActiveFilter, historyFilter, selectedAuthors, logFilters])
+  }, [active, project, hasActiveFilter, historyFilter, selectedAuthors, selectedGitmojis, logFilters, pageSize])
 
+  // 保存作者合并别名并同步映射当前已选中的作者列表
   async function saveAuthorAliases(nextAliases: Record<string, string>) {
     if (!project) return
     await api.saveAuthorAliases(project, nextAliases)
@@ -104,6 +115,8 @@ export function useLogFilter({ project, active, log, onRefreshLog }: UseLogFilte
   return {
     selectedAuthors,
     setSelectedAuthors,
+    selectedGitmojis,
+    setSelectedGitmojis,
     historyFilter,
     setHistoryFilter,
     logFilters,

@@ -5,7 +5,7 @@
 
 .tooltip-panel {
   position: fixed;
-  z-index: 200;
+  z-index: 320;
   width: max-content;
   max-width: min(380px, calc(100vw - 16px));
   padding: 10px 12px;

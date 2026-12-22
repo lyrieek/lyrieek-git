@@ -13,7 +13,8 @@ function buildTooltipItem(entry: GitmojiEntry, raw: string): TooltipItem {
     title: `${entry.emoji} ${entry.label}`,
     description: (
       <>
-        <div>{entry.description}</div>
+        <div>{entry.detail}</div>
+        <div className="gitmoji-tooltip-en">{entry.description}</div>
         {entry.prefix ? (
           <div className="gitmoji-tooltip-meta">
             推荐前缀：<code>{entry.prefix}:</code>

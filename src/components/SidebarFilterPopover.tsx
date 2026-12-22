@@ -1,8 +1,10 @@
 import { Fragment, useMemo, type CSSProperties } from 'react'
 import { buildExtensionFilter, type CommandTimeFilter, type HistoryFilter } from '../sidebar-filters'
 import type { FileChange, LogFilterSummary, Tab } from '../types'
+import { useUiSettings } from '../use-ui-settings'
 import { AUTHOR_MERGED_TOOLTIP_PANEL_CLASS, buildMergedAuthorTooltip } from './author-tooltip'
 import CheckboxList, { type CheckboxListItem } from './CheckboxList'
+import { buildFilterCardGitmojis, buildGitmojiOrdering } from './commit/gitmoji-order'
 import './SidebarFilterPopover.css'
 
 const TIME_OPTIONS: { id: CommandTimeFilter; label: string }[] = [
@@ -21,10 +23,12 @@ interface SidebarFilterPopoverProps {
   logFiltersLoading?: boolean
   selectedExtensions: string[]
   selectedAuthors: string[]
+  selectedGitmojis: string[]
   commandTimeFilter: CommandTimeFilter | null
   historyFilter: HistoryFilter | null
   onChangeExtensions: (value: string[]) => void
   onChangeAuthors: (value: string[]) => void
+  onChangeGitmojis: (value: string[]) => void
   onOpenAuthorSettings?: () => void
   onSelectCommandTime: (value: CommandTimeFilter | null) => void
   onSelectHistoryFilter: (value: HistoryFilter | null) => void
@@ -145,14 +149,85 @@ function HistoryTimelineCard({
   )
 }
 
+function GitmojiFilterCard({
+  logFilters,
+  logFiltersLoading,
+  selectedGitmojis,
+  onChangeGitmojis,
+}: {
+  logFilters: LogFilterSummary | null
+  logFiltersLoading: boolean
+  selectedGitmojis: string[]
+  onChangeGitmojis: (value: string[]) => void
+}) {
+  const { settings } = useUiSettings()
+  const gitmojiGridCols = settings.historyFilter.gitmojiGridCols
+  const stats = logFilters?.gitmojis ?? null
+  const ordering = useMemo(() => buildGitmojiOrdering(stats), [stats])
+  const entries = useMemo(() => buildFilterCardGitmojis(stats, selectedGitmojis), [stats, selectedGitmojis])
+  const selectedSet = useMemo(() => new Set(selectedGitmojis), [selectedGitmojis])
+
+  function toggle(code: string) {
+    if (selectedSet.has(code)) {
+      onChangeGitmojis(selectedGitmojis.filter((item) => item !== code))
+    } else {
+      onChangeGitmojis([...selectedGitmojis, code])
+    }
+  }
+
+  return (
+    <div className="sidebar-filter-card gitmoji-filter-card" style={{ width: Math.max(220, gitmojiGridCols * 48 + 24) }}>
+      <div className="popover-head">
+        <span>按 Gitmoji 筛选</span>
+        {selectedGitmojis.length > 0 ? (
+          <button type="button" className="popover-reset-btn" onClick={() => onChangeGitmojis([])}>
+            清除筛选
+          </button>
+        ) : null}
+      </div>
+      {logFiltersLoading && !stats ? (
+        <div className="gitmoji-filter-empty">正在统计提交…</div>
+      ) : (
+        <div className="gitmoji-filter-scroll">
+          <div className="gitmoji-filter-grid" style={{ gridTemplateColumns: `repeat(${gitmojiGridCols}, minmax(0, 1fr))` }}>
+            {entries.map((entry) => {
+              const count = ordering.countMap.get(entry.code) ?? 0
+              const active = selectedSet.has(entry.code)
+              const isTop = ordering.topSet.has(entry.code)
+              const title =
+                count > 0 ? `${entry.code} — ${entry.label}（最近 ${stats?.scanned ?? 0} 条中 ${count} 次）` : `${entry.code} — ${entry.label}`
+              return (
+                <button
+                  key={entry.code}
+                  type="button"
+                  className={`gitmoji-filter-tile${active ? ' active' : ''}${isTop ? ' is-top' : ''}`}
+                  title={title}
+                  aria-pressed={active}
+                  onClick={() => toggle(entry.code)}
+                >
+                  <span className="gitmoji-filter-emoji">{entry.emoji}</span>
+                  {count > 0 ? <span className="gitmoji-filter-count">{count}</span> : null}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {stats && stats.scanned > 0 ? <div className="gitmoji-filter-foot">{`已按最近 ${stats.scanned} 条提交频率排序`}</div> : null}
+    </div>
+  )
+}
+
 function LogFilterPopover({
   style,
   isQuarterMode,
   logFilters,
   logFiltersLoading,
   selectedAuthors,
+  selectedGitmojis,
   historyFilter,
   onChangeAuthors,
+  onChangeGitmojis,
   onOpenAuthorSettings,
   onSelectHistoryFilter,
   onClose,
@@ -162,8 +237,10 @@ function LogFilterPopover({
   logFilters: LogFilterSummary | null
   logFiltersLoading: boolean
   selectedAuthors: string[]
+  selectedGitmojis: string[]
   historyFilter: HistoryFilter | null
   onChangeAuthors: (value: string[]) => void
+  onChangeGitmojis: (value: string[]) => void
   onOpenAuthorSettings?: () => void
   onSelectHistoryFilter: (value: HistoryFilter | null) => void
   onClose: () => void
@@ -230,6 +307,13 @@ function LogFilterPopover({
             emptyText={logFiltersLoading ? '正在统计作者…' : '暂无提交作者'}
           />
         </div>
+
+        <GitmojiFilterCard
+          logFilters={logFilters}
+          logFiltersLoading={logFiltersLoading}
+          selectedGitmojis={selectedGitmojis}
+          onChangeGitmojis={onChangeGitmojis}
+        />
 
         <div className="sidebar-filter-card date-filter-card">
           {isQuarterMode ? (
@@ -320,7 +404,7 @@ export default function SidebarFilterPopover(props: SidebarFilterPopoverProps) {
   const years = logFilters?.years ?? []
   const allToday = logFilters?.allToday ?? true
   const isHistoryQuarterMode = tab === 'log' && !allToday && years.length > 0
-  const estimatedWidth = tab === 'log' ? (isHistoryQuarterMode ? 560 : 430) : 220
+  const estimatedWidth = tab === 'log' ? (isHistoryQuarterMode ? 800 : 660) : 220
   const maxLeft = Math.max(8, globalThis.innerWidth - estimatedWidth)
   const style: CSSProperties = {
     top: Math.min(anchorRect.top, Math.max(8, globalThis.innerHeight - 360)),
@@ -347,8 +431,10 @@ export default function SidebarFilterPopover(props: SidebarFilterPopoverProps) {
         logFilters={logFilters}
         logFiltersLoading={props.logFiltersLoading ?? false}
         selectedAuthors={props.selectedAuthors}
+        selectedGitmojis={props.selectedGitmojis}
         historyFilter={props.historyFilter}
         onChangeAuthors={props.onChangeAuthors}
+        onChangeGitmojis={props.onChangeGitmojis}
         onOpenAuthorSettings={props.onOpenAuthorSettings}
         onSelectHistoryFilter={props.onSelectHistoryFilter}
         onClose={props.onClose}

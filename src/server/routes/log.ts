@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { runGit } from '../lib/git.js'
+import { getGitmojiFrequencyStats } from '../lib/gitmoji-stats.js'
 import { ok } from '../lib/http.js'
 import { getLogFilterSummary, queryLogEntries } from '../lib/log.js'
 import { resolveProject, updateProjectAuthorAliases } from '../lib/settings.js'
+import { loadUiSettings } from '../lib/ui-settings.js'
 
 function parseStringArrayQuery(raw?: string): string[] {
   if (!raw) return []
@@ -16,9 +18,26 @@ function parseStringArrayQuery(raw?: string): string[] {
 }
 
 export function registerLogRoutes(server: FastifyInstance) {
+  server.get<{ Querystring: { project?: string; ref?: string } }>('/api/log/gitmoji-stats', async (request) => {
+    const projectSetting = resolveProject(request.query.project)
+    const uiSettings = loadUiSettings()
+    const stats = await getGitmojiFrequencyStats(
+      projectSetting.projectPath,
+      request.query.ref,
+      uiSettings.gitmoji.statsScanLimit,
+      uiSettings.gitmoji.topCount,
+    )
+    return ok(stats)
+  })
+
   server.get<{ Querystring: { project?: string; ref?: string } }>('/api/log/filters', async (request) => {
     const projectSetting = resolveProject(request.query.project)
-    const summary = await getLogFilterSummary(projectSetting.projectPath, projectSetting.authorAliases ?? {}, request.query.ref)
+    const uiSettings = loadUiSettings()
+    const summary = await getLogFilterSummary(projectSetting.projectPath, projectSetting.authorAliases ?? {}, request.query.ref, {
+      maxVisibleAuthors: uiSettings.historyFilter.topAuthorCount,
+      gitmojiScanLimit: uiSettings.gitmoji.statsScanLimit,
+      gitmojiTopCount: uiSettings.gitmoji.topCount,
+    })
     return ok(summary)
   })
 
@@ -56,13 +75,15 @@ export function registerLogRoutes(server: FastifyInstance) {
       until?: string
       authors?: string
       topAuthors?: string
+      gitmojis?: string
     }
   }>('/api/log', async (request) => {
     const projectSetting = resolveProject(request.query.project)
-    const size = Math.min(Math.max(Number(request.query.size) || 30, 1), 200)
+    const size = Math.min(Math.max(Number(request.query.size) || 30, 1), 500)
     const skip = Math.max(Number(request.query.skip) || 0, 0)
     const selectedAuthors = parseStringArrayQuery(request.query.authors)
     const topAuthors = new Set(parseStringArrayQuery(request.query.topAuthors))
+    const selectedGitmojis = new Set(parseStringArrayQuery(request.query.gitmojis).map((code) => code.toLowerCase()))
     const entries = await queryLogEntries(projectSetting.projectPath, projectSetting.authorAliases ?? {}, {
       size,
       skip,
@@ -71,6 +92,7 @@ export function registerLogRoutes(server: FastifyInstance) {
       until: request.query.until,
       selectedAuthors,
       topAuthors,
+      selectedGitmojis,
     })
     return ok(entries)
   })

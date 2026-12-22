@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import type { FastifyInstance } from 'fastify'
-import { listGpgKeys } from '../lib/gpg.js'
+import { checkGpgSigning, listGpgKeys } from '../lib/gpg.js'
 import { runGit } from '../lib/git.js'
 import { ok } from '../lib/http.js'
 import { resolveProject } from '../lib/settings.js'
@@ -68,6 +68,11 @@ export function registerSshRoutes(server: FastifyInstance) {
       return ok({ path: resolved })
     },
   )
+
+  server.get<{ Querystring: { project?: string } }>('/api/gpg/check', async (request) => {
+    const base = resolveProject(request.query.project).projectPath
+    return ok(await checkGpgSigning(base))
+  })
 
   server.get<{ Querystring: { project?: string } }>('/api/gpg/keys', async (request) => {
     const base = resolveProject(request.query.project).projectPath

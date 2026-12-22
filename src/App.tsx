@@ -130,6 +130,7 @@ function buildSidebarProps({
       message: actions.message,
       signOff: actions.signOff,
       gpg: actions.gpg,
+      gpgChecking: actions.gpgChecking,
       commitDefaults: repo.repoExtras?.commitDefaults ?? null,
       identity: repo.repoExtras?.identity ?? null,
       commitOptions: actions.commitOptions,

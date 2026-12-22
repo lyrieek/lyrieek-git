@@ -89,6 +89,49 @@ function useCommitDefaultsSync(project: string, repoExtras: RepoStatusExtras | n
   return { signOff, setSignOff, gpg, setGpg }
 }
 
+// 勾选 GPG 时校验本地是否存在可用签名程序与私钥；不可用则报错并自动取消勾选
+function useGpgToggle(project: string, setGpg: (value: boolean) => void, setError: (error: string | null) => void) {
+  const [gpgChecking, setGpgChecking] = useState(false)
+  const checkSeqRef = useRef(0)
+
+  useEffect(() => {
+    checkSeqRef.current += 1
+    setGpgChecking(false)
+  }, [project])
+
+  const toggleGpg = useCallback(
+    async (checked: boolean) => {
+      const seq = checkSeqRef.current + 1
+      checkSeqRef.current = seq
+      if (!checked) {
+        setGpgChecking(false)
+        setGpg(false)
+        return
+      }
+      setGpg(true)
+      setGpgChecking(true)
+      setError(null)
+      try {
+        const result = await api.checkGpgAvailability(project)
+        if (checkSeqRef.current !== seq) return
+        if (!result.usable) {
+          setGpg(false)
+          setError(result.message || '未检测到可用的 GPG 签名密钥，已取消勾选 GPG')
+        }
+      } catch (err) {
+        if (checkSeqRef.current !== seq) return
+        setGpg(false)
+        setError(`检查 GPG 可用性失败：${messageOf(err)}`)
+      } finally {
+        if (checkSeqRef.current === seq) setGpgChecking(false)
+      }
+    },
+    [project, setError, setGpg],
+  )
+
+  return { gpgChecking, toggleGpg }
+}
+
 function useRemoteNoticeAction({
   project,
   force,
@@ -241,6 +284,7 @@ export function useWorkspaceActions({
   const [commitOptions, setCommitOptions] = useState<CommitOptions>(DEFAULT_COMMIT_OPTIONS)
   const [force, setForce] = useState(false)
   const [promotingKey, setPromotingKey] = useState<CommitConfigKey | null>(null)
+  const { gpgChecking, toggleGpg } = useGpgToggle(project, setGpg, setError)
   const [deleteTarget, setDeleteTarget] = useState<FileChange | null>(null)
   const [branchDeleteNotice, setBranchDeleteNotice] = useState<BranchDeleteNotice | null>(null)
   const { remoteNotice, clearRemoteNotice, runRemoteAction } = useRemoteNoticeAction({
@@ -376,7 +420,8 @@ export function useWorkspaceActions({
     signOff,
     setSignOff,
     gpg,
-    setGpg,
+    setGpg: toggleGpg,
+    gpgChecking,
     commitOptions,
     setCommitOptions,
     force,

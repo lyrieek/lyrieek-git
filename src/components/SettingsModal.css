@@ -408,3 +408,32 @@
   color: var(--text-h);
   font-weight: 500;
 }
+
+.settings-number-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-number-input {
+  width: 88px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.settings-number-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.settings-number-unit {
+  font-size: 12px;
+  color: var(--muted, var(--text));
+  white-space: nowrap;
+}

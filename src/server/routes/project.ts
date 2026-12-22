@@ -514,6 +514,7 @@ function registerUiSettingsRoutes(server: FastifyInstance) {
     })
   })
 
+  // 确保 settings.json 已生成后再在文件管理器中定位
   server.get('/api/settings/ui/explorer', async () => {
     const target = uiSettingsFile()
     loadUiSettings()
@@ -521,6 +522,7 @@ function registerUiSettingsRoutes(server: FastifyInstance) {
     return ok({ path: target })
   })
 
+  // 局部更新界面偏好（Gitmoji 与历史筛选卡片参数），严格校验取值范围
   server.post<{ Body: UiSettingsPatch }>(
     '/api/settings/ui',
     {
@@ -535,6 +537,17 @@ function registerUiSettingsRoutes(server: FastifyInstance) {
                 insertPosition: { type: 'string', enum: ['start', 'cursor'] },
                 autoPrefix: { type: 'boolean' },
                 tooltipMode: { type: 'string', enum: ['tooltip', 'title'] },
+                statsScanLimit: { type: 'integer', minimum: 100, maximum: 20_000 },
+                topCount: { type: 'integer', minimum: 3, maximum: 30 },
+              },
+              additionalProperties: false,
+            },
+            historyFilter: {
+              type: 'object',
+              properties: {
+                topAuthorCount: { type: 'integer', minimum: 3, maximum: 50 },
+                pageSize: { type: 'integer', minimum: 30, maximum: 500 },
+                gitmojiGridCols: { type: 'integer', minimum: 3, maximum: 8 },
               },
               additionalProperties: false,
             },

@@ -141,7 +141,7 @@
 
 .popover.history-filter-popover {
   width: max-content;
-  max-width: min(92vw, 860px);
+  max-width: min(94vw, 1080px);
   padding: 10px;
 }
 
@@ -164,6 +164,89 @@
 .author-filter-card {
   width: 200px;
   flex: none;
+}
+
+.gitmoji-filter-card {
+  width: 256px;
+  flex: none;
+}
+
+.gitmoji-filter-scroll {
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+  margin-top: 6px;
+}
+
+.gitmoji-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.gitmoji-filter-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.gitmoji-filter-tile:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.gitmoji-filter-tile.is-top {
+  border-color: var(--border-strong);
+}
+
+.gitmoji-filter-tile.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.gitmoji-filter-emoji {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.gitmoji-filter-count {
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-muted, var(--text));
+}
+
+.gitmoji-filter-tile.active .gitmoji-filter-count {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.gitmoji-filter-empty {
+  padding: 18px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted, var(--text));
+}
+
+.gitmoji-filter-foot {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted, var(--text));
+  opacity: 0.78;
 }
 
 .date-filter-card {

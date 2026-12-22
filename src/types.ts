@@ -283,6 +283,18 @@ export interface AuthorDuplicateGroup {
   members: AuthorDuplicateMember[]
 }
 
+export interface GitmojiCountItem {
+  code: string
+  count: number
+}
+
+export interface GitmojiFrequencyStats {
+  scanned: number
+  limit: number
+  top: GitmojiCountItem[]
+  items: GitmojiCountItem[]
+}
+
 export interface LogFilterSummary {
   total: number
   allToday: boolean
@@ -293,6 +305,7 @@ export interface LogFilterSummary {
   quarterCounts: Record<string, number>
   authorAliases: Record<string, string>
   duplicateGroups: AuthorDuplicateGroup[]
+  gitmojis?: GitmojiFrequencyStats
 }
 
 export interface CommandLogEntry {
@@ -422,20 +435,50 @@ export interface GitmojiSettings {
   insertPosition: GitmojiInsertPosition
   autoPrefix: boolean
   tooltipMode: GitmojiTooltipMode
+  statsScanLimit: number
+  topCount: number
+}
+
+export interface HistoryFilterSettings {
+  topAuthorCount: number
+  pageSize: number
+  gitmojiGridCols: number
 }
 
 export interface UiSettings {
   gitmoji: GitmojiSettings
+  historyFilter: HistoryFilterSettings
 }
 
 export interface UiSettingsPatch {
   gitmoji?: Partial<GitmojiSettings>
+  historyFilter?: Partial<HistoryFilterSettings>
 }
 
 export interface UiSettingsResult {
   path: string
   platform: string
   settings: UiSettings
+}
+
+export interface CommitDiffSignals {
+  scope: 'staged' | 'worktree' | 'none'
+  addedLines: number
+  removedLines: number
+  logAddedLines: number
+  logRemovedLines: number
+  errorHandlingLines: number
+  todoLines: number
+  a11yLines: number
+  animationLines: number
+  concurrencyLines: number
+  testAssertLines: number
+  commentAddedLines: number
+  depsAdded: number
+  depsRemoved: number
+  securityLines: number
+  validationLines: number
+  truncated: boolean
 }
 
 export interface RepoSize {
@@ -492,6 +535,15 @@ export interface RepoCommitSetting {
 export interface RepoCommitDefaults {
   gpgSign: RepoCommitSetting
   signOff: RepoCommitSetting
+}
+
+export interface GpgCheckResult {
+  usable: boolean
+  reason?: 'no-binary' | 'no-secret-key' | 'signing-key-missing'
+  format: string
+  signingKey: string | null
+  secretKeyCount: number
+  message?: string
 }
 
 export interface RepoStatusExtras {
