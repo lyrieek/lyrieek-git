@@ -6,9 +6,16 @@ interface BranchChipPopoverProps {
   branches: BranchInfo | null
   busy: boolean
   onSwitchBranch: (name: string) => void
+  onCreateBranch: (name: string, from?: string) => void
+  onOpenBranchManager: () => void
 }
 
-export default function BranchChipPopover({ status, branches, busy, onSwitchBranch }: BranchChipPopoverProps) {
+function remoteToLocalName(remote: string): string {
+  const slash = remote.indexOf('/')
+  return slash === -1 ? remote : remote.slice(slash + 1)
+}
+
+export default function BranchChipPopover({ status, branches, busy, onSwitchBranch, onCreateBranch, onOpenBranchManager }: BranchChipPopoverProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -50,7 +57,19 @@ export default function BranchChipPopover({ status, branches, busy, onSwitchBran
       {open ? (
         <div className="popover popover-left">
           <div className="popover-head">
-            分支列表 <span>{(branches?.all.length ?? 0) + (branches?.remotes?.length ?? 0)}</span>
+            <span>
+              分支列表 <span className="section-count">{(branches?.all.length ?? 0) + (branches?.remotes?.length ?? 0)}</span>
+            </span>
+            <button
+              type="button"
+              className="mini branch-manager-btn"
+              onClick={() => {
+                setOpen(false)
+                onOpenBranchManager()
+              }}
+            >
+              管理面板
+            </button>
           </div>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索分支…" aria-label="搜索分支" />
           <div className="popover-list">
@@ -84,13 +103,27 @@ export default function BranchChipPopover({ status, branches, busy, onSwitchBran
             {remotes.length === 0 ? (
               <p className="empty">暂无远程分支</p>
             ) : (
-              remotes.map((name) => (
-                <div key={`remote-${name}`} className="popover-row">
-                  <span className="path" title={name}>
-                    {name}
-                  </span>
-                </div>
-              ))
+              remotes.map((name) => {
+                const localName = remoteToLocalName(name)
+                const localExists = (branches?.all ?? []).includes(localName)
+                return (
+                  <div key={`remote-${name}`} className="popover-row">
+                    <button
+                      type="button"
+                      className="popover-link"
+                      disabled={busy || (localExists && localName === currentBranch)}
+                      onClick={() => {
+                        setOpen(false)
+                        if (localExists) onSwitchBranch(localName)
+                        else onCreateBranch(localName, name)
+                      }}
+                      title={localExists ? `本地已存在 ${localName}，点击切换` : `基于 ${name} 创建并切换到 ${localName}`}
+                    >
+                      {name}
+                    </button>
+                  </div>
+                )
+              })
             )}
           </div>
         </div>

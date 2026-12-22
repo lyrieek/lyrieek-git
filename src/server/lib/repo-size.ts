@@ -62,10 +62,19 @@ async function sumGitListedBytes(base: string, args: string[]): Promise<number> 
   return total
 }
 
-export async function readRepoSize(base: string): Promise<RepoSizeBreakdown> {
+async function resolveGitDir(base: string): Promise<string> {
   const gitDirRes = await runGit(['rev-parse', '--git-dir'], { cwd: base, allowFailure: true })
   const rawGitDir = gitDirRes.exitCode === 0 ? gitDirRes.stdout.trim() : ''
-  const gitDir = rawGitDir ? path.resolve(base, rawGitDir) : path.join(base, '.git')
+  return rawGitDir ? path.resolve(base, rawGitDir) : path.join(base, '.git')
+}
+
+export async function readGitDirBytes(base: string): Promise<number> {
+  const gitDir = await resolveGitDir(base)
+  return sumDirBytes(gitDir)
+}
+
+export async function readRepoSize(base: string): Promise<RepoSizeBreakdown> {
+  const gitDir = await resolveGitDir(base)
 
   const [gitBytes, trackedBytes, untrackedBytes, ignoredBytes] = await Promise.all([
     sumDirBytes(gitDir),

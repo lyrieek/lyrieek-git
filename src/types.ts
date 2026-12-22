@@ -54,10 +54,194 @@ export interface ScanProjectsResult {
   projects: Project[]
 }
 
+export interface BranchDetail {
+  name: string
+  current: boolean
+  upstream: string | null
+  upstreamGone: boolean
+  ahead: number
+  behind: number
+  commitShort: string
+  commitDate: string
+  commitSubject: string
+  isMerged: boolean
+}
+
 export interface BranchInfo {
   current: string | null
   all: string[]
   remotes?: string[]
+  details?: BranchDetail[]
+}
+
+export interface BranchCompareCommit {
+  hash: string
+  short: string
+  author: string
+  date: string
+  subject: string
+}
+
+export interface BranchCompareFile {
+  status: string
+  path: string
+  origPath?: string
+}
+
+export interface BranchCompareResult {
+  base: string
+  head: string
+  ahead: number
+  behind: number
+  commits: BranchCompareCommit[]
+  files: BranchCompareFile[]
+}
+
+export interface BranchCommitRef {
+  hash: string
+  short: string
+  author: string
+  date: string
+  subject: string
+}
+
+export interface BranchAuthorStat {
+  name: string
+  count: number
+}
+
+export interface BranchOverviewItem {
+  name: string
+  current: boolean
+  isDefault: boolean
+  upstream: string | null
+  upstreamGone: boolean
+  ahead: number
+  behind: number
+  isMerged: boolean
+  description: string
+  commitCount: number
+  estimatedBytes: number | null
+  estimatedShared: boolean
+  firstCommit: BranchCommitRef
+  lastCommit: BranchCommitRef
+  authors: BranchAuthorStat[]
+  startTs: number
+  endTs: number
+  spanMs: number
+}
+
+export interface BranchOverlapPair {
+  branchA: string
+  branchB: string
+  overlapStart: string
+  overlapEnd: string
+  durationMs: number
+  isDefaultPair: boolean
+}
+
+export interface RemoteBranchDetail {
+  ref: string
+  remote: string
+  branch: string
+  hash: string
+  short: string
+  author: string
+  date: string
+  subject: string
+  ts: number
+}
+
+export interface BranchOverviewResult {
+  defaultBranch: string | null
+  current: string | null
+  remotes: string[]
+  remoteDetails: RemoteBranchDetail[]
+  gitBytes: number
+  timelineMin: number
+  timelineMax: number
+  branches: BranchOverviewItem[]
+  overlaps: BranchOverlapPair[]
+}
+
+export interface RemoteUpdateCheckItem {
+  ref: string
+  localHash: string
+  remoteHash: string | null
+  hasUpdate: boolean
+  deleted: boolean
+  error?: string
+}
+
+export interface RemoteUpdateCheckResult {
+  checkedAt: string
+  results: RemoteUpdateCheckItem[]
+}
+
+export interface OverlapCommitItem extends BranchCommitRef {
+  side: 'A' | 'B' | 'both'
+  filesChanged: number
+  insertions: number
+  deletions: number
+}
+
+export interface OverlapFileItem {
+  path: string
+  insertions: number
+  deletions: number
+  commits: number
+  sides: ('A' | 'B')[]
+}
+
+export interface BranchOverlapDetail {
+  branchA: string
+  branchB: string
+  since: string
+  until: string
+  durationMs: number
+  totalCommits: number
+  branchACommits: number
+  branchBCommits: number
+  bothCommits: number
+  totalFiles: number
+  totalInsertions: number
+  totalDeletions: number
+  branchAStats: { commits: number; insertions: number; deletions: number }
+  branchBStats: { commits: number; insertions: number; deletions: number }
+  commits: OverlapCommitItem[]
+  files: OverlapFileItem[]
+}
+
+export interface BranchMergeCheckResult {
+  branchA: string
+  branchB: string
+  supported: boolean
+  canMerge: boolean
+  conflicts: string[]
+  message?: string
+}
+
+export interface BatchDeleteBranchResultItem {
+  name: string
+  localDeleted: boolean
+  localError?: string
+  remoteRef?: string
+  remoteDeleted?: boolean
+  remoteError?: string
+}
+
+export interface BranchSpaceReport {
+  gitBytesBefore: number
+  gitBytesAfter: number
+  freedBytes: number
+}
+
+export interface BranchActionResult extends Partial<BranchSpaceReport> {
+  action: string
+}
+
+export interface BatchDeleteBranchesResponse extends BranchSpaceReport {
+  results: BatchDeleteBranchResultItem[]
 }
 
 export interface CommitEntry {

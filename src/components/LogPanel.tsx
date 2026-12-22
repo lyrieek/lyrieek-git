@@ -50,6 +50,7 @@ interface LogPanelProps {
   busy: boolean
   onSelect: (entry: CommitEntry) => void
   onSwitchToCommit: (entry: CommitEntry) => void
+  onCreateBranchFromCommit: (entry: CommitEntry) => void
 }
 
 export default function LogPanel({
@@ -63,6 +64,7 @@ export default function LogPanel({
   busy,
   onSelect,
   onSwitchToCommit,
+  onCreateBranchFromCommit,
 }: LogPanelProps) {
   const [now, setNow] = useState(() => Date.now())
   const [menuTarget, setMenuTarget] = useState<CommitMenuTarget | null>(null)
@@ -186,6 +188,20 @@ export default function LogPanel({
           <button type="button" role="menuitem" onClick={handleSwitch} disabled={busy}>
             <MenuIcon name="switch" />
             切换到此提交
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              if (!menuTarget) return
+              const targetEntry = menuTarget.entry
+              setMenuTarget(null)
+              onCreateBranchFromCommit(targetEntry)
+            }}
+            disabled={busy}
+          >
+            <MenuIcon name="switch" />
+            从此提交创建分支
           </button>
           <button type="button" role="menuitem" onClick={() => handleCopyHash(menuTarget.entry.short)}>
             <MenuIcon name="copy" />

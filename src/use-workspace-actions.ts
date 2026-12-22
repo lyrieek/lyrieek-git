@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
-import type { CommandLogEntry, CommitConfigKey, CommitOptions, DiffFileStats, FileChange, RepoStatus, RepoStatusExtras } from './types'
+import type {
+  BranchSpaceReport,
+  CommandLogEntry,
+  CommitConfigKey,
+  CommitOptions,
+  DiffFileStats,
+  FileChange,
+  RepoStatus,
+  RepoStatusExtras,
+} from './types'
 import { messageOf } from './use-repo-data'
+
+export interface BranchDeleteNotice extends BranchSpaceReport {
+  name: string
+}
 
 export interface RemoteNotice {
   kind: 'success' | 'error'
@@ -146,6 +159,69 @@ function useRemoteNoticeAction({
   return { remoteNotice, clearRemoteNotice, runRemoteAction }
 }
 
+function createBranchActions(
+  project: string,
+  run: (action: () => Promise<unknown>) => Promise<void>,
+  setBranchDeleteNotice: (notice: BranchDeleteNotice | null) => void,
+) {
+  return {
+    switchBranch: (name: string) => run(() => api.branchAction(project, 'switch', { name })),
+    createBranch: (name: string, from?: string) => run(() => api.branchAction(project, 'create', from ? { name, from } : { name })),
+    renameBranch: (from: string, to: string) => run(() => api.branchAction(project, 'rename', { from, to })),
+    deleteBranch: (name: string, doForce = false) =>
+      run(async () => {
+        const res = await api.branchAction(project, 'delete', doForce ? { name, force: true } : { name })
+        if (typeof res.gitBytesBefore === 'number' && typeof res.gitBytesAfter === 'number' && typeof res.freedBytes === 'number') {
+          setBranchDeleteNotice({
+            name,
+            gitBytesBefore: res.gitBytesBefore,
+            gitBytesAfter: res.gitBytesAfter,
+            freedBytes: res.freedBytes,
+          })
+        }
+      }),
+    mergeBranch: (name: string, options: { noFf?: boolean; squash?: boolean; abort?: boolean } = {}) =>
+      run(() => {
+        if (options.abort) return api.branchAction(project, 'merge', { abort: true })
+        const payload: Record<string, string | boolean> = { name }
+        if (options.noFf) payload.noFf = true
+        if (options.squash) payload.squash = true
+        return api.branchAction(project, 'merge', payload)
+      }),
+    rebaseBranch: (name: string, options: { abort?: boolean; continue?: boolean } = {}) =>
+      run(() => {
+        if (options.abort) return api.branchAction(project, 'rebase', { abort: true })
+        if (options.continue) return api.branchAction(project, 'rebase', { continue: true })
+        return api.branchAction(project, 'rebase', { name })
+      }),
+    setBranchUpstream: (name: string, upstream: string) => run(() => api.branchAction(project, 'set-upstream', { name, upstream })),
+    unsetBranchUpstream: (name: string) => run(() => api.branchAction(project, 'unset-upstream', { name })),
+    deleteRemoteBranch: (remote: string, name: string) => run(() => api.branchAction(project, 'delete-remote', { remote, name })),
+    syncRemoteBranch: (remote: string, name: string) => run(() => api.branchAction(project, 'sync-remote', { remote, name })),
+    pullRemoteBranchLocal: (remote: string, name: string, localName?: string) =>
+      run(() => api.branchAction(project, 'pull-remote-local', localName ? { remote, name, localName } : { remote, name })),
+    setBranchDescription: (name: string, description: string) => run(() => api.branchAction(project, 'set-description', { name, description })),
+  }
+}
+
+function createStashAndFileActions(project: string, run: (action: () => Promise<unknown>) => Promise<void>) {
+  return {
+    toggleStage: (change: FileChange) =>
+      run(() => (change.staged ? api.unstagePaths(project, [change.path]) : api.stagePaths(project, [change.path]))),
+    stageAll: (paths: string[]) => {
+      if (paths.length > 0) run(() => api.stagePaths(project, paths))
+    },
+    undoStage: () => run(() => api.undoStage(project)),
+    stashPush: (msg: string) => run(() => api.stashAction(project, 'push', { message: msg })),
+    stashApply: (ref: string) => run(() => api.stashAction(project, 'apply', { ref })),
+    stashPop: (ref: string) => run(() => api.stashAction(project, 'pop', { ref })),
+    stashDrop: (ref: string) => run(() => api.stashAction(project, 'drop', { ref })),
+    hidePath: (path: string) => run(() => api.hidePath(project, path)),
+    unhidePath: (path: string) => run(() => api.unhidePath(project, path)),
+    resetTo: (mode: 'soft' | 'mixed' | 'hard', ref: string, doForce: boolean) => run(() => api.resetTo(project, mode, ref, doForce)),
+  }
+}
+
 export function useWorkspaceActions({
   project,
   repoExtras,
@@ -166,6 +242,7 @@ export function useWorkspaceActions({
   const [force, setForce] = useState(false)
   const [promotingKey, setPromotingKey] = useState<CommitConfigKey | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<FileChange | null>(null)
+  const [branchDeleteNotice, setBranchDeleteNotice] = useState<BranchDeleteNotice | null>(null)
   const { remoteNotice, clearRemoteNotice, runRemoteAction } = useRemoteNoticeAction({
     project,
     force,
@@ -230,6 +307,7 @@ export function useWorkspaceActions({
 
   useEffect(() => {
     setCommitOptions(DEFAULT_COMMIT_OPTIONS)
+    setBranchDeleteNotice(null)
   }, [project])
 
   function submitCommit() {
@@ -307,28 +385,17 @@ export function useWorkspaceActions({
     promoteCommitSetting,
     remoteNotice,
     clearRemoteNotice,
+    branchDeleteNotice,
+    clearBranchDeleteNotice: () => setBranchDeleteNotice(null),
     deleteTarget,
     setDeleteTarget,
     openDiff,
     reloadDiff: loadDiff,
-    toggleStage: (change: FileChange) =>
-      run(() => (change.staged ? api.unstagePaths(project, [change.path]) : api.stagePaths(project, [change.path]))),
-    stageAll: (paths: string[]) => {
-      if (paths.length > 0) run(() => api.stagePaths(project, paths))
-    },
-    undoStage: () => run(() => api.undoStage(project)),
+    ...createStashAndFileActions(project, run),
     submitCommit,
-    switchBranch: (name: string) => run(() => api.branchAction(project, 'switch', { name })),
-    createBranch: (name: string) => run(() => api.branchAction(project, 'create', { name })),
-    deleteBranch: (name: string) => run(() => api.branchAction(project, 'delete', { name })),
+    ...createBranchActions(project, run, setBranchDeleteNotice),
+    fetchPrune: () => run(() => api.remoteAction(project, 'fetch', { prune: true })),
     remote: runRemoteAction,
-    stashPush: (msg: string) => run(() => api.stashAction(project, 'push', { message: msg })),
-    stashApply: (ref: string) => run(() => api.stashAction(project, 'apply', { ref })),
-    stashPop: (ref: string) => run(() => api.stashAction(project, 'pop', { ref })),
-    stashDrop: (ref: string) => run(() => api.stashAction(project, 'drop', { ref })),
-    hidePath: (path: string) => run(() => api.hidePath(project, path)),
-    unhidePath: (path: string) => run(() => api.unhidePath(project, path)),
-    resetTo: (mode: 'soft' | 'mixed' | 'hard', ref: string, doForce: boolean) => run(() => api.resetTo(project, mode, ref, doForce)),
     confirmDeleteFile,
     rerunCommand: rerunCommandEntry,
   }

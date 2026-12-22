@@ -1,5 +1,11 @@
 import type {
+  BatchDeleteBranchesResponse,
+  BranchActionResult,
+  BranchCompareResult,
   BranchInfo,
+  BranchMergeCheckResult,
+  BranchOverlapDetail,
+  BranchOverviewResult,
   CommandLogEntry,
   CommandRerunResult,
   CommitConfigKey,
@@ -22,6 +28,7 @@ import type {
   RepoStats,
   RepoStatus,
   RepoStatusExtras,
+  RemoteUpdateCheckResult,
   ScanProjectsResult,
   StashEntry,
 } from './types'
@@ -36,6 +43,16 @@ interface ApiError {
   error: { message: string }
 }
 
+export class ApiHttpError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiHttpError'
+    this.status = status
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -44,7 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const payload = (await response.json()) as ApiOk<T> | ApiError
   if (!response.ok || payload.ok === false) {
     const message = payload.ok ? `HTTP ${response.status}` : payload.error.message
-    throw new Error(message)
+    throw new ApiHttpError(response.status, message)
   }
   return payload.data
 }
@@ -226,10 +243,62 @@ export function undoStage(project: string): Promise<unknown> {
   return request<unknown>('/stage/undo', { method: 'POST', body: JSON.stringify({ project }) })
 }
 
-export type BranchAction = 'switch' | 'create' | 'rename' | 'delete' | 'detach'
+export type BranchAction =
+  | 'switch'
+  | 'create'
+  | 'rename'
+  | 'delete'
+  | 'detach'
+  | 'merge'
+  | 'rebase'
+  | 'set-upstream'
+  | 'unset-upstream'
+  | 'delete-remote'
+  | 'sync-remote'
+  | 'pull-remote-local'
+  | 'set-description'
 
-export function branchAction(project: string, action: BranchAction, payload: Record<string, string | boolean>): Promise<unknown> {
-  return request<unknown>('/branch', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })
+export function branchAction(project: string, action: BranchAction, payload: Record<string, string | boolean>): Promise<BranchActionResult> {
+  return request<BranchActionResult>('/branch', { method: 'POST', body: JSON.stringify({ project, action, ...payload }) })
+}
+
+export function compareBranches(project: string, base: string, head: string): Promise<BranchCompareResult> {
+  return request<BranchCompareResult>(`/branch/compare${query({ project, base, head })}`)
+}
+
+export function fetchBranchOverview(project: string, base?: string): Promise<BranchOverviewResult> {
+  return request<BranchOverviewResult>(`/branch/overview${query(base ? { project, base } : { project })}`)
+}
+
+export function fetchBranchOverlap(project: string, branchA: string, branchB: string, since: string, until: string): Promise<BranchOverlapDetail> {
+  return request<BranchOverlapDetail>(`/branch/overlap${query({ project, branchA, branchB, since, until })}`)
+}
+
+export function checkBranchMerge(project: string, branchA: string, branchB: string): Promise<BranchMergeCheckResult> {
+  return request<BranchMergeCheckResult>(`/branch/merge-check${query({ project, branchA, branchB })}`)
+}
+
+export function batchDeleteBranches(
+  project: string,
+  names: string[],
+  options: { force?: boolean; deleteRemote?: boolean } = {},
+): Promise<BatchDeleteBranchesResponse> {
+  return request<BatchDeleteBranchesResponse>('/branch/batch-delete', {
+    method: 'POST',
+    body: JSON.stringify({
+      project,
+      names,
+      force: Boolean(options.force),
+      deleteRemote: Boolean(options.deleteRemote),
+    }),
+  })
+}
+
+export function checkRemoteBranchUpdates(project: string, refs?: string[]): Promise<RemoteUpdateCheckResult> {
+  return request<RemoteUpdateCheckResult>('/branch/check-remote-updates', {
+    method: 'POST',
+    body: JSON.stringify(refs && refs.length > 0 ? { project, refs } : { project }),
+  })
 }
 
 export interface CommitPayloadOptions {

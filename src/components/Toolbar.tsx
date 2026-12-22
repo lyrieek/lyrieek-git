@@ -16,6 +16,8 @@ interface ToolbarProps {
   onProject: (name: string) => void
   onOpenProjectPicker: () => void
   onSwitchBranch: (name: string) => void
+  onCreateBranch: (name: string, from?: string) => void
+  onOpenBranchManager: () => void
   onRefresh: () => void
   onFetch: () => void
   onPull: () => void
@@ -146,6 +148,8 @@ export default function Toolbar({
   onProject,
   onOpenProjectPicker,
   onSwitchBranch,
+  onCreateBranch,
+  onOpenBranchManager,
   onRefresh,
   onFetch,
   onPull,
@@ -165,7 +169,14 @@ export default function Toolbar({
       <button type="button" onClick={onOpenProjectPicker} disabled={busy} title="选择目录扫描导入或管理项目">
         选择项目…
       </button>
-      <BranchChipPopover status={status} branches={branches} busy={busy} onSwitchBranch={onSwitchBranch} />
+      <BranchChipPopover
+        status={status}
+        branches={branches}
+        busy={busy}
+        onSwitchBranch={onSwitchBranch}
+        onCreateBranch={onCreateBranch}
+        onOpenBranchManager={onOpenBranchManager}
+      />
       <Tooltip item={{ title: '刷新' }} side="bottom">
         <button
           type="button"

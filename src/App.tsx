@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from './api'
 import AppModals from './components/AppModals'
+import BranchCompareModal from './components/BranchCompareModal'
+import BranchManagerModal from './components/BranchManagerModal'
+import { formatSpaceSummary } from './components/BranchManagerParts'
 import CommitDiffPane from './components/CommitDiffPane'
 import DiffPane from './components/DiffPane'
 import ProjectPickerModal from './components/ProjectPickerModal'
@@ -11,6 +14,7 @@ import StatusBar from './components/StatusBar'
 import Toolbar from './components/Toolbar'
 import type { CommitEntry, Project, ProjectMeta, Tab } from './types'
 import { useAutoRefresh } from './use-auto-refresh'
+import { useBranchSwitch } from './use-branch-switch'
 import { useCommitSwitch } from './use-commit-switch'
 import { useDiffSelection } from './use-diff-selection'
 import { messageOf, useRepoData } from './use-repo-data'
@@ -73,17 +77,37 @@ function useProjectBootstrap(setError: (error: string | null) => void, onEmpty: 
   return { projects, setProjects, project, setProject, projectMeta }
 }
 
-function buildSidebarProps(
-  project: string,
-  tab: Tab,
-  onTab: (tab: Tab) => void,
-  repo: ReturnType<typeof useRepoData>,
-  projectMeta: ProjectMeta | null,
-  view: ReturnType<typeof useDiffSelection>,
-  actions: ReturnType<typeof useWorkspaceActions>,
-  commitSwitch: ReturnType<typeof useCommitSwitch>,
-  onRefreshLog: () => void,
-) {
+interface BuildSidebarPropsInput {
+  project: string
+  tab: Tab
+  onTab: (tab: Tab) => void
+  repo: ReturnType<typeof useRepoData>
+  projectMeta: ProjectMeta | null
+  view: ReturnType<typeof useDiffSelection>
+  actions: ReturnType<typeof useWorkspaceActions>
+  commitSwitch: ReturnType<typeof useCommitSwitch>
+  branchSwitch: ReturnType<typeof useBranchSwitch>
+  branchUi: {
+    onOpenCompare: (base?: string, head?: string) => void
+    onOpenManager: () => void
+    onCreateBranchFromCommit: (entry: CommitEntry) => void
+  }
+  onRefreshLog: () => void
+}
+
+function buildSidebarProps({
+  project,
+  tab,
+  onTab,
+  repo,
+  projectMeta,
+  view,
+  actions,
+  commitSwitch,
+  branchSwitch,
+  branchUi,
+  onRefreshLog,
+}: BuildSidebarPropsInput) {
   return {
     project,
     tab,
@@ -96,6 +120,7 @@ function buildSidebarProps(
       commands: repo.commands,
       stashes: repo.stashes,
       meta: projectMeta,
+      inProgress: repo.repoExtras?.inProgress ?? null,
     },
     selection: {
       path: view.selected?.path ?? '',
@@ -126,13 +151,25 @@ function buildSidebarProps(
       onDeleteFile: actions.setDeleteTarget,
     },
     branchActions: {
-      onSwitch: actions.switchBranch,
-      onCreate: actions.createBranch,
+      onSwitch: branchSwitch.requestSwitchBranch,
+      onCreate: branchSwitch.requestCreateBranch,
+      onRename: actions.renameBranch,
       onDelete: actions.deleteBranch,
+      onMerge: actions.mergeBranch,
+      onRebase: actions.rebaseBranch,
+      onSetUpstream: actions.setBranchUpstream,
+      onUnsetUpstream: actions.unsetBranchUpstream,
+      onDeleteRemote: actions.deleteRemoteBranch,
+      onSyncRemote: actions.syncRemoteBranch,
+      onPullRemoteLocal: actions.pullRemoteBranchLocal,
+      onFetchPrune: actions.fetchPrune,
+      onCompare: branchUi.onOpenCompare,
+      onOpenManager: branchUi.onOpenManager,
     },
     logActions: {
       onSelectCommit: (entry: CommitEntry) => view.setSelectedCommitHash(entry.hash),
       onSwitchToCommit: commitSwitch.requestSwitchToCommit,
+      onCreateBranchFromCommit: branchUi.onCreateBranchFromCommit,
       onRefreshLog,
     },
     extraActions: {
@@ -193,11 +230,276 @@ function RemoteToast({ notice, onClear }: { notice: RemoteNotice | null; onClear
   )
 }
 
+function useBranchUiState() {
+  const [branchManagerOpen, setBranchManagerOpen] = useState(false)
+  const [busyToast, setBusyToast] = useState<string | null>(null)
+  const [compareState, setCompareState] = useState<{ open: boolean; base?: string; head?: string }>({ open: false })
+  const [branchFromCommit, setBranchFromCommit] = useState<CommitEntry | null>(null)
+
+  useEffect(() => {
+    if (!busyToast) return
+    const timer = globalThis.setTimeout(() => setBusyToast(null), 5000)
+    return () => globalThis.clearTimeout(timer)
+  }, [busyToast])
+
+  return {
+    branchManagerOpen,
+    setBranchManagerOpen,
+    busyToast,
+    setBusyToast,
+    compareState,
+    setCompareState,
+    branchFromCommit,
+    setBranchFromCommit,
+  }
+}
+
+function WorkspaceToasts({
+  remoteNotice,
+  onClearRemoteNotice,
+  busyToast,
+  onClearBusyToast,
+  branchDeleteNotice,
+  onClearBranchDeleteNotice,
+  error,
+  onClearError,
+}: {
+  remoteNotice: RemoteNotice | null
+  onClearRemoteNotice: () => void
+  busyToast: string | null
+  onClearBusyToast: () => void
+  branchDeleteNotice: ReturnType<typeof useWorkspaceActions>['branchDeleteNotice']
+  onClearBranchDeleteNotice: () => void
+  error: string | null
+  onClearError: () => void
+}) {
+  return (
+    <>
+      <RemoteToast notice={remoteNotice} onClear={onClearRemoteNotice} />
+
+      {busyToast ? (
+        <div className="remote-toast is-error" role="alert">
+          <div className="remote-toast-head">
+            <strong>请求过于频繁 (429)</strong>
+            <button type="button" className="remote-toast-close" onClick={onClearBusyToast} aria-label="关闭通知">
+              ×
+            </button>
+          </div>
+          <div className="remote-toast-body">{busyToast}</div>
+        </div>
+      ) : null}
+
+      {branchDeleteNotice ? (
+        <div className="remote-toast is-success" role="status">
+          <div className="remote-toast-head">
+            <strong>已删除分支 {branchDeleteNotice.name}</strong>
+            <button type="button" className="remote-toast-close" onClick={onClearBranchDeleteNotice} aria-label="关闭通知">
+              ×
+            </button>
+          </div>
+          <div className="remote-toast-body">{formatSpaceSummary(branchDeleteNotice)}</div>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="error" onClick={onClearError} role="alert">
+          {error}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+function WorkspaceModals({
+  projects,
+  setProjects,
+  project,
+  projectMeta,
+  chooseProject,
+  pickerOpen,
+  setPickerOpen,
+  settingsOpen,
+  setSettingsOpen,
+  statsOpen,
+  setStatsOpen,
+  branchUi,
+  repo,
+  view,
+  actions,
+  commitSwitch,
+  branchSwitch,
+  onRefreshAll,
+}: {
+  projects: Project[]
+  setProjects: (next: Project[]) => void
+  project: string
+  projectMeta: ProjectMeta | null
+  chooseProject: (name: string) => void
+  pickerOpen: boolean
+  setPickerOpen: (open: boolean) => void
+  settingsOpen: boolean
+  setSettingsOpen: (open: boolean) => void
+  statsOpen: boolean
+  setStatsOpen: (open: boolean) => void
+  branchUi: ReturnType<typeof useBranchUiState>
+  repo: ReturnType<typeof useRepoData>
+  view: ReturnType<typeof useDiffSelection>
+  actions: ReturnType<typeof useWorkspaceActions>
+  commitSwitch: ReturnType<typeof useCommitSwitch>
+  branchSwitch: ReturnType<typeof useBranchSwitch>
+  onRefreshAll: (silent?: boolean) => void
+}) {
+  return (
+    <>
+      <ProjectPickerModal
+        open={pickerOpen}
+        projects={projects}
+        activeProject={project}
+        onClose={() => setPickerOpen(false)}
+        onSelectProject={chooseProject}
+        onProjectsChanged={(nextProjects, nextActive) => {
+          setProjects(nextProjects)
+          if (nextActive) chooseProject(nextActive)
+        }}
+      />
+
+      <SettingsModal open={settingsOpen} project={project} platform={projectMeta?.platform} onClose={() => setSettingsOpen(false)} />
+
+      <RepoStatsModal open={statsOpen} project={project} repoSize={repo.repoSize} onClose={() => setStatsOpen(false)} />
+
+      <BranchCompareModal
+        open={branchUi.compareState.open}
+        project={project}
+        branches={repo.branches}
+        initialBase={branchUi.compareState.base}
+        initialHead={branchUi.compareState.head}
+        onClose={() => branchUi.setCompareState({ open: false })}
+        onSelectCommit={(hash) => view.setSelectedCommitHash(hash)}
+      />
+
+      <BranchManagerModal
+        open={branchUi.branchManagerOpen}
+        project={project}
+        busy={repo.busy}
+        onClose={() => branchUi.setBranchManagerOpen(false)}
+        onSwitchBranch={branchSwitch.requestSwitchBranch}
+        onCreateBranch={branchSwitch.requestCreateBranch}
+        onOpenCompare={(base, head) => branchUi.setCompareState({ open: true, base, head })}
+        onSelectCommit={(hash) => view.setSelectedCommitHash(hash)}
+        onMutated={() => onRefreshAll(true)}
+        onNotifyBusy={(msg) => branchUi.setBusyToast(msg)}
+      />
+
+      <AppModals
+        stashPromptEntry={commitSwitch.stashPromptEntry}
+        status={repo.status}
+        hiddenCount={repo.hidden.length}
+        onCloseStashPrompt={() => commitSwitch.setStashPromptEntry(null)}
+        onConfirmSwitch={commitSwitch.confirmSwitchToCommit}
+        branchPrompt={branchSwitch.branchPrompt}
+        onCloseBranchPrompt={() => branchSwitch.setBranchPrompt(null)}
+        onConfirmBranchSwitch={branchSwitch.confirmBranchSwitch}
+        branchFromCommit={branchUi.branchFromCommit}
+        onCloseBranchFromCommit={() => branchUi.setBranchFromCommit(null)}
+        onConfirmBranchFromCommit={(name, from) => {
+          branchUi.setBranchFromCommit(null)
+          branchSwitch.requestCreateBranch(name, from)
+        }}
+        deleteTarget={actions.deleteTarget}
+        onCloseDeleteTarget={() => actions.setDeleteTarget(null)}
+        onConfirmDeleteFile={actions.confirmDeleteFile}
+        switchError={commitSwitch.switchError}
+        onCloseSwitchError={() => commitSwitch.setSwitchError(null)}
+      />
+    </>
+  )
+}
+
+function WorkspaceContent({
+  sidebarProps,
+  project,
+  projectMeta,
+  repo,
+  view,
+}: {
+  sidebarProps: ReturnType<typeof buildSidebarProps>
+  project: string
+  projectMeta: ProjectMeta | null
+  repo: ReturnType<typeof useRepoData>
+  view: ReturnType<typeof useDiffSelection>
+}) {
+  return (
+    <div className="workspace">
+      <Sidebar {...sidebarProps} />
+      <main className="main">
+        {view.selectedCommitHash ? (
+          <CommitDiffPane
+            project={project}
+            meta={projectMeta}
+            commitHash={view.selectedCommitHash}
+            onActiveFileStatsChange={view.setCommitStatusBar}
+          />
+        ) : (
+          <DiffPane
+            project={project}
+            meta={projectMeta}
+            refForWeb={repo.status?.branch ?? repo.status?.oid ?? 'HEAD'}
+            file={view.selected?.path ?? ''}
+            diff={view.diff}
+            raw={view.raw}
+            loading={view.diffLoading}
+            onSelectLine={view.setSelectedLine}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function buildStatusBarProps({
+  project,
+  repo,
+  view,
+  actions,
+  onRefreshAll,
+  onOpenStats,
+}: {
+  project: string
+  repo: ReturnType<typeof useRepoData>
+  view: ReturnType<typeof useDiffSelection>
+  actions: ReturnType<typeof useWorkspaceActions>
+  onRefreshAll: (silent?: boolean) => void
+  onOpenStats: () => void
+}) {
+  return {
+    project,
+    status: repo.status,
+    remotes: repo.remotes,
+    busy: repo.busy,
+    stashCount: repo.stashes.length,
+    repoSize: repo.repoSize,
+    repoExtras: repo.repoExtras,
+    showDiffStats: Boolean(view.rightStatus),
+    diffStats: view.rightStatus?.diffStats ?? null,
+    diffDelta: view.rightStatus?.diffDelta ?? null,
+    selectedLine: view.rightStatus?.selectedLine ?? null,
+    fileLastCommit: view.rightStatus?.fileLastCommit ?? null,
+    onFetch: () => actions.remote('fetch'),
+    onPull: () => actions.remote('pull'),
+    onPush: () => actions.remote('push'),
+    force: actions.force,
+    onForce: actions.setForce,
+    onRemoteAdded: () => onRefreshAll(false),
+    onOpenStats,
+  }
+}
+
 function App() {
   const [tab, setTab] = useState<Tab>('changes')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const branchUi = useBranchUiState()
   const [error, setError] = useState<string | null>(null)
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
@@ -207,6 +509,14 @@ function App() {
   const repo = useRepoData(project, setError)
   const view = useDiffSelection(project, repo.status)
   const commitSwitch = useCommitSwitch({
+    project,
+    status: repo.status,
+    hiddenCount: repo.hidden.length,
+    setBusy: repo.setBusy,
+    setError,
+    refresh: repo.refresh,
+  })
+  const branchSwitch = useBranchSwitch({
     project,
     status: repo.status,
     hiddenCount: repo.hidden.length,
@@ -245,7 +555,15 @@ function App() {
   )
 
   useAutoRefresh({
-    enabled: Boolean(project) && !repo.busy && !repo.refreshing && !pickerOpen && !settingsOpen && !statsOpen,
+    enabled:
+      Boolean(project) &&
+      !repo.busy &&
+      !repo.refreshing &&
+      !pickerOpen &&
+      !settingsOpen &&
+      !statsOpen &&
+      !branchUi.compareState.open &&
+      !branchUi.branchManagerOpen,
     onRefresh: () => refreshAll(true),
   })
 
@@ -256,8 +574,24 @@ function App() {
     api.selectProject(name).catch((err: unknown) => setError(messageOf(err)))
   }
 
-  const sidebarProps = buildSidebarProps(project, tab, setTab, repo, projectMeta, view, actions, commitSwitch, () => {
-    refreshAll(true)
+  const sidebarProps = buildSidebarProps({
+    project,
+    tab,
+    onTab: setTab,
+    repo,
+    projectMeta,
+    view,
+    actions,
+    commitSwitch,
+    branchSwitch,
+    branchUi: {
+      onOpenCompare: (base, head) => branchUi.setCompareState({ open: true, base, head }),
+      onOpenManager: () => branchUi.setBranchManagerOpen(true),
+      onCreateBranchFromCommit: (entry) => branchUi.setBranchFromCommit(entry),
+    },
+    onRefreshLog: () => {
+      refreshAll(true)
+    },
   })
 
   return (
@@ -272,7 +606,9 @@ function App() {
         refreshing={repo.refreshing}
         onProject={chooseProject}
         onOpenProjectPicker={() => setPickerOpen(true)}
-        onSwitchBranch={actions.switchBranch}
+        onSwitchBranch={branchSwitch.requestSwitchBranch}
+        onCreateBranch={branchSwitch.requestCreateBranch}
+        onOpenBranchManager={() => branchUi.setBranchManagerOpen(true)}
         onRefresh={() => refreshAll(false)}
         onFetch={() => actions.remote('fetch')}
         onPull={() => actions.remote('pull')}
@@ -291,88 +627,40 @@ function App() {
 
       <GitVersionBanner version={repo.repoExtras?.gitVersion} />
 
-      <RemoteToast notice={actions.remoteNotice} onClear={actions.clearRemoteNotice} />
-
-      {error ? (
-        <div className="error" onClick={() => setError(null)} role="alert">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="workspace">
-        <Sidebar {...sidebarProps} />
-        <main className="main">
-          {view.selectedCommitHash ? (
-            <CommitDiffPane
-              project={project}
-              meta={projectMeta}
-              commitHash={view.selectedCommitHash}
-              onActiveFileStatsChange={view.setCommitStatusBar}
-            />
-          ) : (
-            <DiffPane
-              project={project}
-              meta={projectMeta}
-              refForWeb={repo.status?.branch ?? repo.status?.oid ?? 'HEAD'}
-              file={view.selected?.path ?? ''}
-              diff={view.diff}
-              raw={view.raw}
-              loading={view.diffLoading}
-              onSelectLine={view.setSelectedLine}
-            />
-          )}
-        </main>
-      </div>
-
-      <StatusBar
-        project={project}
-        status={repo.status}
-        remotes={repo.remotes}
-        busy={repo.busy}
-        stashCount={repo.stashes.length}
-        repoSize={repo.repoSize}
-        repoExtras={repo.repoExtras}
-        showDiffStats={Boolean(view.rightStatus)}
-        diffStats={view.rightStatus?.diffStats ?? null}
-        diffDelta={view.rightStatus?.diffDelta ?? null}
-        selectedLine={view.rightStatus?.selectedLine ?? null}
-        fileLastCommit={view.rightStatus?.fileLastCommit ?? null}
-        onFetch={() => actions.remote('fetch')}
-        onPull={() => actions.remote('pull')}
-        onPush={() => actions.remote('push')}
-        force={actions.force}
-        onForce={actions.setForce}
-        onRemoteAdded={() => refreshAll(false)}
-        onOpenStats={() => setStatsOpen(true)}
+      <WorkspaceToasts
+        remoteNotice={actions.remoteNotice}
+        onClearRemoteNotice={actions.clearRemoteNotice}
+        busyToast={branchUi.busyToast}
+        onClearBusyToast={() => branchUi.setBusyToast(null)}
+        branchDeleteNotice={actions.branchDeleteNotice}
+        onClearBranchDeleteNotice={actions.clearBranchDeleteNotice}
+        error={error}
+        onClearError={() => setError(null)}
       />
 
-      <ProjectPickerModal
-        open={pickerOpen}
+      <WorkspaceContent sidebarProps={sidebarProps} project={project} projectMeta={projectMeta} repo={repo} view={view} />
+
+      <StatusBar {...buildStatusBarProps({ project, repo, view, actions, onRefreshAll: refreshAll, onOpenStats: () => setStatsOpen(true) })} />
+
+      <WorkspaceModals
         projects={projects}
-        activeProject={project}
-        onClose={() => setPickerOpen(false)}
-        onSelectProject={chooseProject}
-        onProjectsChanged={(nextProjects, nextActive) => {
-          setProjects(nextProjects)
-          if (nextActive) chooseProject(nextActive)
-        }}
-      />
-
-      <SettingsModal open={settingsOpen} project={project} platform={projectMeta?.platform} onClose={() => setSettingsOpen(false)} />
-
-      <RepoStatsModal open={statsOpen} project={project} repoSize={repo.repoSize} onClose={() => setStatsOpen(false)} />
-
-      <AppModals
-        stashPromptEntry={commitSwitch.stashPromptEntry}
-        status={repo.status}
-        hiddenCount={repo.hidden.length}
-        onCloseStashPrompt={() => commitSwitch.setStashPromptEntry(null)}
-        onConfirmSwitch={commitSwitch.confirmSwitchToCommit}
-        deleteTarget={actions.deleteTarget}
-        onCloseDeleteTarget={() => actions.setDeleteTarget(null)}
-        onConfirmDeleteFile={actions.confirmDeleteFile}
-        switchError={commitSwitch.switchError}
-        onCloseSwitchError={() => commitSwitch.setSwitchError(null)}
+        setProjects={setProjects}
+        project={project}
+        projectMeta={projectMeta}
+        chooseProject={chooseProject}
+        pickerOpen={pickerOpen}
+        setPickerOpen={setPickerOpen}
+        settingsOpen={settingsOpen}
+        setSettingsOpen={setSettingsOpen}
+        statsOpen={statsOpen}
+        setStatsOpen={setStatsOpen}
+        branchUi={branchUi}
+        repo={repo}
+        view={view}
+        actions={actions}
+        commitSwitch={commitSwitch}
+        branchSwitch={branchSwitch}
+        onRefreshAll={refreshAll}
       />
     </div>
   )

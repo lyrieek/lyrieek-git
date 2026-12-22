@@ -10,13 +10,14 @@ import type {
   ProjectMeta,
   RepoCommitDefaults,
   RepoIdentity,
+  RepoInProgress,
   RepoStatus,
   StashEntry,
   Tab,
 } from '../types'
 import { useLogFilter } from '../use-log-filter'
 import AuthorFilterModal from './AuthorFilterModal'
-import BranchPanel from './BranchPanel'
+import BranchPanel, { type BranchPanelActions } from './BranchPanel'
 import ChangesPanel from './ChangesPanel'
 import CommandLogPanel from './CommandLogPanel'
 import CommitBox from './CommitBox'
@@ -37,6 +38,7 @@ export interface SidebarProps {
     commands: CommandLogEntry[]
     stashes: StashEntry[]
     meta: ProjectMeta | null
+    inProgress: RepoInProgress
   }
   selection: {
     path: string
@@ -66,14 +68,11 @@ export interface SidebarProps {
     onHide: (path: string) => void
     onDeleteFile: (change: FileChange) => void
   }
-  branchActions: {
-    onSwitch: (name: string) => void
-    onCreate: (name: string) => void
-    onDelete: (name: string) => void
-  }
+  branchActions: BranchPanelActions
   logActions: {
     onSelectCommit: (entry: CommitEntry) => void
     onSwitchToCommit: (entry: CommitEntry) => void
+    onCreateBranchFromCommit: (entry: CommitEntry) => void
     onRefreshLog?: () => void
   }
   extraActions: {
@@ -329,7 +328,9 @@ export default function Sidebar({
             {...changesActions}
           />
         ) : null}
-        {tab === 'branches' ? <BranchPanel branches={data.branches} searchQuery={searchQuery} busy={busy} {...branchActions} /> : null}
+        {tab === 'branches' ? (
+          <BranchPanel branches={data.branches} inProgress={data.inProgress} searchQuery={searchQuery} busy={busy} {...branchActions} />
+        ) : null}
         {tab === 'log' ? (
           <LogPanel
             entries={logFilter.hasActiveFilter ? (logFilter.filteredLog ?? []) : data.log}
@@ -342,6 +343,7 @@ export default function Sidebar({
             busy={busy}
             onSelect={logActions.onSelectCommit}
             onSwitchToCommit={logActions.onSwitchToCommit}
+            onCreateBranchFromCommit={logActions.onCreateBranchFromCommit}
           />
         ) : null}
         {tab === 'commands' ? (
