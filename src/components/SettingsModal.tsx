@@ -3,10 +3,11 @@ import * as api from '../api'
 import type { ConfigGroup, ConfigGroupsResult, ConfigScope, GitEnvEntry } from '../types'
 import { messageOf } from '../use-repo-data'
 import { useUiSettings } from '../use-ui-settings'
+import SshGpgSettingsSection from './SshGpgSettingsSection'
 import UiSettingsSection from './UiSettingsSection'
 import './SettingsModal.css'
 
-type SettingsTab = 'config' | 'env' | 'ui'
+type SettingsTab = 'config' | 'env' | 'ssh' | 'ui'
 
 interface SettingsModalProps {
   open: boolean
@@ -393,6 +394,8 @@ function EnvVarSection({
 
 function SettingsModalBody({
   tab,
+  project,
+  platform,
   loading,
   data,
   envItems,
@@ -406,6 +409,8 @@ function SettingsModalBody({
   onRunBusy,
 }: {
   tab: SettingsTab
+  project: string
+  platform?: string
   loading: boolean
   data: ConfigGroupsResult | null
   envItems: GitEnvEntry[] | null
@@ -420,6 +425,9 @@ function SettingsModalBody({
 }) {
   if (tab === 'ui') {
     return <UiSettingsSection openLabel={openLabel} onOpenSettingsFile={onOpenUiSettings} />
+  }
+  if (tab === 'ssh') {
+    return <SshGpgSettingsSection project={project} platform={platform} />
   }
   if (tab === 'config') {
     if (loading && !data) return <div className="settings-empty">正在读取 Git 配置…</div>
@@ -573,6 +581,9 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
             <button type="button" role="tab" aria-selected={tab === 'env'} className={tab === 'env' ? 'active' : ''} onClick={() => setTab('env')}>
               环境变量
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'ssh'} className={tab === 'ssh' ? 'active' : ''} onClick={() => setTab('ssh')}>
+              SSH / GPG
+            </button>
             <button type="button" role="tab" aria-selected={tab === 'ui'} className={tab === 'ui' ? 'active' : ''} onClick={() => setTab('ui')}>
               界面设置
             </button>
@@ -587,7 +598,7 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
           </div>
         </div>
 
-        {tab === 'ui' ? null : (
+        {tab === 'ui' || tab === 'ssh' ? null : (
           <div className="settings-filter-bar">
             <input
               type="search"
@@ -613,6 +624,8 @@ export default function SettingsModal({ open, project, platform, onClose }: Sett
         <div className="settings-modal-body">
           <SettingsModalBody
             tab={tab}
+            project={project}
+            platform={effectivePlatform}
             loading={loading}
             data={data}
             envItems={envItems}

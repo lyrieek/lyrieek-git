@@ -437,3 +437,107 @@
   color: var(--muted, var(--text));
   white-space: nowrap;
 }
+
+.settings-notice {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-size: 12px;
+}
+
+.settings-notice.warn {
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
+}
+
+.settings-status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.settings-status-pill.ok {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.settings-status-pill.warn {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.settings-status-pill.muted {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted, var(--text));
+}
+
+.settings-key-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted, var(--text));
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.settings-subsection-head {
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted, var(--text));
+}
+
+.settings-ssh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.settings-ssh-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.settings-ssh-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.settings-ssh-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.settings-ssh-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.settings-ssh-key-row {
+  grid-template-columns: 1fr auto;
+}

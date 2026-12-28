@@ -546,6 +546,67 @@ export interface GpgCheckResult {
   message?: string
 }
 
+export interface GpgKey {
+  keyid: string
+  fingerprint: string
+  uid: string
+  algorithm: string
+  length: number | null
+  created: number | null
+  expires: number | null
+}
+
+export interface GpgKeysResult {
+  available: boolean
+  keys: GpgKey[]
+  message?: string
+  signingKey: string | null
+}
+
+export interface SshKey {
+  bits: number | null
+  fingerprint: string
+  comment: string
+  type: string
+}
+
+export interface SshAgentState {
+  sock: string
+  pid?: string
+}
+
+export interface SshAgentStatus {
+  started: boolean
+  agent: SshAgentState | null
+  keyPath: string | null
+  added: boolean
+  addMessage?: string
+  loaded: boolean
+  keys: SshKey[]
+  message: string
+}
+
+export interface SshTestResult {
+  loaded: boolean
+  keys: SshKey[]
+  message: string
+}
+
+export interface SshGithubTestResult {
+  connected: boolean
+  host: string
+  exitCode: number
+  username: string | null
+  message: string
+}
+
+export interface SshKeyConfig {
+  path: string | null
+  exists: boolean
+  keyDir: string
+  availableKeys: string[]
+}
+
 export interface RepoStatusExtras {
   inProgress: RepoInProgress
   lastFetchAt: string | null

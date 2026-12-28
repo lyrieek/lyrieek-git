@@ -61,6 +61,28 @@ export function keyDir(): string {
   return KEY_DIR
 }
 
+const NON_KEY_FILES = new Set(['config', 'known_hosts', 'known_hosts.old', 'authorized_keys', 'authorized_keys2', 'environment'])
+
+/** 枚举 ~/.ssh 目录下候选私钥文件（仅返回顶层普通文件，排除 .pub 与常见元数据文件）。 */
+export function listAvailableSshKeys(): string[] {
+  if (!fs.existsSync(KEY_DIR)) return []
+  try {
+    return fs
+      .readdirSync(KEY_DIR, { withFileTypes: true })
+      .filter((entry) => {
+        if (!entry.isFile()) return false
+        const name = entry.name
+        if (name.startsWith('.') || name.endsWith('.pub')) return false
+        if (NON_KEY_FILES.has(name.toLowerCase())) return false
+        return true
+      })
+      .map((entry) => path.join(KEY_DIR, entry.name))
+      .toSorted((a, b) => a.localeCompare(b))
+  } catch {
+    return []
+  }
+}
+
 /** 私钥路径只允许位于 ~/.ssh 内，且必须指向真实文件。 */
 export function resolveKeyPath(input: string): string {
   if (input.startsWith('~') && !input.startsWith('~/') && input !== '~') {
@@ -92,8 +114,19 @@ function withAgent(agent: SshAgentState): NodeJS.ProcessEnv {
   return env
 }
 
+function resolveSshBinary(name: 'ssh-add' | 'ssh', env: NodeJS.ProcessEnv = process.env): string {
+  // Windows 下若未设置 SSH_AUTH_SOCK，优先使用系统自带 OpenSSH（对接 ssh-agent 服务），
+  // 避免在 Git Bash 等环境中误调用 MSYS2 版 ssh-add/ssh 而报 "Could not open a connection to your authentication agent."。
+  if (process.platform === 'win32' && !env.SSH_AUTH_SOCK) {
+    const winBin = path.join(process.env.SystemRoot || String.raw`C:\Windows`, 'System32', 'OpenSSH', `${name}.exe`)
+    if (fs.existsSync(winBin)) return winBin
+  }
+  return name
+}
+
 export async function sshAdd(args: string[], env: NodeJS.ProcessEnv = process.env) {
-  const result = await execa('ssh-add', args, {
+  const bin = resolveSshBinary('ssh-add', env)
+  const result = await execa(bin, args, {
     reject: false,
     timeout: SSH_TIMEOUT,
     windowsHide: true,
@@ -116,8 +149,10 @@ function parseAgentEnv(output: string): SshAgentState | null {
 
 export async function ensureAgent(): Promise<{ env: NodeJS.ProcessEnv; started: boolean }> {
   if (process.platform === 'win32') {
-    // Windows 的 ssh-agent 是系统服务，没有 SSH_AUTH_SOCK。
-    await execa('sc', ['start', 'ssh-agent'], { reject: false, timeout: SSH_TIMEOUT, windowsHide: true })
+    // 若已继承 SSH_AUTH_SOCK（例如 Git Bash / MSYS2 agent），直接沿用；否则尝试拉起 Windows ssh-agent 系统服务。
+    if (!process.env.SSH_AUTH_SOCK) {
+      await execa('sc', ['start', 'ssh-agent'], { reject: false, timeout: SSH_TIMEOUT, windowsHide: true })
+    }
     return { env: process.env, started: false }
   }
 
@@ -153,4 +188,46 @@ export function parseSshKeys(output: string): SshKey[] {
         type: match.groups.type,
       }
     })
+}
+
+export interface SshGithubTestResult {
+  connected: boolean
+  host: string
+  exitCode: number
+  username: string | null
+  message: string
+}
+
+/** 测试与 github.com 的 SSH 握手连通性（GitHub 认证成功也会返回 exitCode=1）。 */
+export async function testGithubSsh(): Promise<SshGithubTestResult> {
+  const { env } = await ensureAgent()
+  const state = loadSshState()
+  const args = ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=10']
+  if (state.keyPath && fs.existsSync(state.keyPath)) {
+    args.push('-i', state.keyPath)
+  }
+  args.push('git@github.com')
+
+  const bin = resolveSshBinary('ssh', env)
+  const result = await execa(bin, args, {
+    reject: false,
+    timeout: SSH_TIMEOUT,
+    windowsHide: true,
+    stdin: 'ignore',
+    env,
+  })
+  const exitCode = result.exitCode ?? 1
+  const combined = [result.stdout ?? '', result.stderr ?? '']
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .join('\n')
+  const connected = /successfully authenticated/iu.test(combined)
+  const username = /Hi\s+(?<user>[^!\s]+)!/u.exec(combined)?.groups?.user ?? null
+  return {
+    connected,
+    host: 'github.com',
+    exitCode,
+    username,
+    message: combined || (connected ? 'Authenticated to github.com' : `ssh exited with code ${exitCode}`),
+  }
 }

@@ -23,6 +23,7 @@ import type {
   GitEnvResult,
   GitmojiFrequencyStats,
   GpgCheckResult,
+  GpgKeysResult,
   LogFilterSummary,
   LineEndingKind,
   Project,
@@ -33,6 +34,10 @@ import type {
   RepoStatusExtras,
   RemoteUpdateCheckResult,
   ScanProjectsResult,
+  SshAgentStatus,
+  SshGithubTestResult,
+  SshKeyConfig,
+  SshTestResult,
   StashEntry,
   UiSettingsPatch,
   UiSettingsResult,
@@ -464,4 +469,31 @@ export function fetchCommitDiffSignals(project: string): Promise<CommitDiffSigna
 
 export function checkGpgAvailability(project: string): Promise<GpgCheckResult> {
   return request<GpgCheckResult>(`/gpg/check${query({ project })}`)
+}
+
+export function fetchGpgKeys(project: string): Promise<GpgKeysResult> {
+  return request<GpgKeysResult>(`/gpg/keys${query({ project })}`)
+}
+
+export function fetchSshAgent(): Promise<SshAgentStatus> {
+  return request<SshAgentStatus>('/ssh/agent')
+}
+
+export function testSshAgent(): Promise<SshTestResult> {
+  return request<SshTestResult>('/ssh/test', { method: 'POST', body: '{}' })
+}
+
+export function testGithubSsh(): Promise<SshGithubTestResult> {
+  return request<SshGithubTestResult>('/ssh/test-github', { method: 'POST', body: '{}' })
+}
+
+export function fetchSshKey(): Promise<SshKeyConfig> {
+  return request<SshKeyConfig>('/ssh/key')
+}
+
+export function saveSshKey(path: string | null): Promise<{ path: string | null }> {
+  return request<{ path: string | null }>('/ssh/key', {
+    method: 'POST',
+    body: JSON.stringify({ path }),
+  })
 }

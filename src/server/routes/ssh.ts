@@ -4,7 +4,17 @@ import { checkGpgSigning, listGpgKeys } from '../lib/gpg.js'
 import { runGit } from '../lib/git.js'
 import { ok } from '../lib/http.js'
 import { resolveProject } from '../lib/settings.js'
-import { ensureAgent, keyDir, loadSshState, parseSshKeys, resolveKeyPath, saveSshState, sshAdd } from '../lib/ssh.js'
+import {
+  ensureAgent,
+  keyDir,
+  listAvailableSshKeys,
+  loadSshState,
+  parseSshKeys,
+  resolveKeyPath,
+  saveSshState,
+  sshAdd,
+  testGithubSsh,
+} from '../lib/ssh.js'
 
 export function registerSshRoutes(server: FastifyInstance) {
   server.get('/api/ssh/agent', async () => {
@@ -18,6 +28,7 @@ export function registerSshRoutes(server: FastifyInstance) {
       agent: state.agent ?? null,
       keyPath: state.keyPath ?? null,
       added: add.exitCode === 0,
+      addMessage: add.exitCode === 0 ? '' : add.stderr.trim(),
       loaded,
       keys: parseSshKeys(list.stdout),
       message: loaded || list.exitCode === 1 ? '' : list.stderr.trim(),
@@ -35,12 +46,17 @@ export function registerSshRoutes(server: FastifyInstance) {
     })
   })
 
+  server.post('/api/ssh/test-github', async () => {
+    return ok(await testGithubSsh())
+  })
+
   server.get('/api/ssh/key', () => {
     const state = loadSshState()
     return ok({
       path: state.keyPath ?? null,
       exists: state.keyPath ? fs.existsSync(state.keyPath) : false,
       keyDir: keyDir(),
+      availableKeys: listAvailableSshKeys(),
     })
   })
 

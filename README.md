@@ -77,6 +77,18 @@ npm publish
   - 合并后，作者筛选统计与历史记录提交列表均按基准作者名合并展示与筛选；在筛选浮层和筛选弹窗中悬停已合并作者可查看被合并作者与邮箱的完整 Tooltip（最大高度 `60vh`、支持滚动）。
   - 去重面板下方列出 **已保存的合并规则**，展示原名 → 基准名及邮箱（悬停各自用户名或邮箱列均可查看完整邮箱 Tooltip），支持单条撤销与全部撤销。
 
+### SSH / GPG 设置
+
+打开「参数设置」弹窗中的 **「SSH / GPG」** 标签页，可管理本机 SSH Agent 与提交签名配置：
+
+- **SSH Agent 与私钥**：
+  - 支持从 `~/.ssh` 目录发现候选私钥（排除 `.pub` 及元数据文件），保存默认私钥路径到 `~/.lyrieek-git/ssh.json`。
+  - 提供 **检测 Agent**（执行 `ssh-add -l` 查看已加载密钥）、**测试 GitHub**（执行 `ssh -T git@github.com` 验证远端握手）与 **启动 / 加载密钥**。
+  - **Windows 说明**：若进程未继承 `SSH_AUTH_SOCK`，服务端会优先使用 `%SystemRoot%\System32\OpenSSH\ssh-add.exe` / `ssh.exe` 对接系统 `ssh-agent` 服务，避免在 Git Bash 等环境中误调用 MSYS2 版本导致无法连接 Agent。
+- **GPG 签名密钥**：
+  - 展示本机 GPG 密钥列表及当前仓库签名可用性，高亮当前 `user.signingkey`。
+  - 支持切换写入作用域为 **当前仓库 (`local`)** 或 **全局 (`global`)**，一键切换或清除 `user.signingkey`，以及通过开关切换 `gpg.format=ssh`（关闭时恢复默认 `openpgp`）。
+
 ## 许可证
 
 AGPL-3.0，详见 [LICENSE](./LICENSE)。
