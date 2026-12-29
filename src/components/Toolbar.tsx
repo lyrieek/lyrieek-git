@@ -24,8 +24,25 @@ interface ToolbarProps {
   onPull: () => void
   onPush: () => void
   onUnhide: (path: string) => void
+  onOpenCommandPalette: () => void
   onOpenSettings: () => void
   onToggleTheme: () => void
+}
+
+function TerminalIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M7.5 9.5 11 12l-3.5 2.5M12.5 14.5h4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function SunIcon() {
@@ -156,6 +173,7 @@ export default function Toolbar({
   onPull,
   onPush,
   onUnhide,
+  onOpenCommandPalette,
   onOpenSettings,
   onToggleTheme,
 }: ToolbarProps) {
@@ -203,6 +221,11 @@ export default function Toolbar({
         <PushIcon />
         <span>推送</span>
       </button>
+      <Tooltip item={{ title: '命令面板', description: '搜索 Git 命令与 API (Ctrl+Shift+P)' }} side="bottom">
+        <button type="button" className="theme-toggle" onClick={onOpenCommandPalette} aria-label="命令面板">
+          <TerminalIcon />
+        </button>
+      </Tooltip>
       <Tooltip item={{ title: '参数设置' }} side="bottom">
         <button type="button" className="theme-toggle" onClick={onOpenSettings} disabled={!project} aria-label="参数设置" title="参数设置">
           <SettingsIcon />

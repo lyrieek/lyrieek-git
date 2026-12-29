@@ -5,6 +5,7 @@ import BranchCompareModal from './components/branch/BranchCompareModal'
 import BranchManagerModal from './components/branch/BranchManagerModal'
 import { formatSpaceSummary } from './components/branch/BranchManagerParts'
 import CommitDiffPane from './components/diff/CommitDiffPane'
+import CommandPaletteModal from './components/command-palette/CommandPaletteModal'
 import DiffPane from './components/diff/DiffPane'
 import InProgressBanner from './components/InProgressBanner'
 import ProjectPickerModal from './components/ProjectPickerModal'
@@ -514,10 +515,22 @@ function App() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const branchUi = useBranchUiState()
   const [error, setError] = useState<string | null>(null)
   const { theme, toggleTheme } = useTheme()
   const online = useOnlineStatus()
+
+  useEffect(() => {
+    function onGlobalKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 'p') {
+        event.preventDefault()
+        setPaletteOpen((prev) => !prev)
+      }
+    }
+    globalThis.addEventListener('keydown', onGlobalKeyDown)
+    return () => globalThis.removeEventListener('keydown', onGlobalKeyDown)
+  }, [])
 
   const openPicker = useCallback(() => setPickerOpen(true), [])
   const { projects, setProjects, project, setProject, projectMeta } = useProjectBootstrap(setError, openPicker)
@@ -577,6 +590,7 @@ function App() {
       !pickerOpen &&
       !settingsOpen &&
       !statsOpen &&
+      !paletteOpen &&
       !branchUi.compareState.open &&
       !branchUi.branchManagerOpen,
     onRefresh: () => refreshAll(true),
@@ -630,6 +644,7 @@ function App() {
         onPull={() => actions.remote('pull')}
         onPush={() => actions.remote('push')}
         onUnhide={actions.unhidePath}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -690,6 +705,17 @@ function App() {
         commitSwitch={commitSwitch}
         branchSwitch={branchSwitch}
         onRefreshAll={refreshAll}
+      />
+
+      <CommandPaletteModal
+        open={paletteOpen}
+        project={project}
+        log={repo.log}
+        branches={repo.branches}
+        remotes={repo.remotes}
+        stashes={repo.stashes}
+        onClose={() => setPaletteOpen(false)}
+        onRefresh={() => refreshAll(true)}
       />
     </div>
   )

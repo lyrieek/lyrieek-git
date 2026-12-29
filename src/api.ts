@@ -398,12 +398,18 @@ export function removeRemote(project: string, name: string): Promise<RemoteInfo[
   return request<RemoteInfo[]>('/remote', { method: 'DELETE', body: JSON.stringify({ project, name }) })
 }
 
-export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean> = {}): Promise<RemoteActionResult> {
+export function remoteAction(project: string, action: RemoteAction, options: Record<string, boolean | string> = {}): Promise<RemoteActionResult> {
   return request<RemoteActionResult>(`/remote/${action}`, { method: 'POST', body: JSON.stringify({ project, ...options }) })
 }
 
 export function fetchGraph(project: string): Promise<{ graph: string }> {
   return request<{ graph: string }>(`/graph${query({ project })}`)
+}
+
+export function fetchShow(project: string, ref: string, filePath?: string): Promise<{ ref: string; path: string | null; content: string }> {
+  const params: Record<string, string> = { project, ref }
+  if (filePath) params.path = filePath
+  return request<{ ref: string; path: string | null; content: string }>(`/show${query(params)}`)
 }
 
 export function resetTo(project: string, mode: 'soft' | 'mixed' | 'hard', ref: string, force = false): Promise<unknown> {

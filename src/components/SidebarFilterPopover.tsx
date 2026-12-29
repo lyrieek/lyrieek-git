@@ -18,6 +18,7 @@ const QUARTERS = [1, 2, 3, 4] as const
 interface SidebarFilterPopoverProps {
   tab: Tab
   anchorRect: { top: number; left: number }
+  zIndex?: number
   changes: FileChange[]
   logFilters: LogFilterSummary | null
   logFiltersLoading?: boolean
@@ -26,11 +27,11 @@ interface SidebarFilterPopoverProps {
   selectedGitmojis: string[]
   commandTimeFilter: CommandTimeFilter | null
   historyFilter: HistoryFilter | null
-  onChangeExtensions: (value: string[]) => void
+  onChangeExtensions?: (value: string[]) => void
   onChangeAuthors: (value: string[]) => void
   onChangeGitmojis: (value: string[]) => void
   onOpenAuthorSettings?: () => void
-  onSelectCommandTime: (value: CommandTimeFilter | null) => void
+  onSelectCommandTime?: (value: CommandTimeFilter | null) => void
   onSelectHistoryFilter: (value: HistoryFilter | null) => void
   onClose: () => void
 }
@@ -286,18 +287,26 @@ function LogFilterPopover({
                   清除筛选
                 </button>
               ) : null}
-              <button type="button" className="popover-icon-btn" onClick={onOpenAuthorSettings} title="查看并筛选全部作者" aria-label="设置作者筛选">
-                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                  <path
-                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
+              {onOpenAuthorSettings ? (
+                <button
+                  type="button"
+                  className="popover-icon-btn"
+                  onClick={onOpenAuthorSettings}
+                  title="查看并筛选全部作者"
+                  aria-label="设置作者筛选"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <path
+                      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              ) : null}
             </div>
           </div>
           <CheckboxList
@@ -409,6 +418,7 @@ export default function SidebarFilterPopover(props: SidebarFilterPopoverProps) {
   const style: CSSProperties = {
     top: Math.min(anchorRect.top, Math.max(8, globalThis.innerHeight - 360)),
     left: Math.min(anchorRect.left, maxLeft),
+    ...(props.zIndex ? { zIndex: props.zIndex } : {}),
   }
 
   if (tab === 'changes') {
@@ -417,7 +427,7 @@ export default function SidebarFilterPopover(props: SidebarFilterPopoverProps) {
         style={style}
         changes={props.changes}
         selectedExtensions={props.selectedExtensions}
-        onChangeExtensions={props.onChangeExtensions}
+        onChangeExtensions={(value) => props.onChangeExtensions?.(value)}
         onClose={props.onClose}
       />
     )
@@ -446,7 +456,7 @@ export default function SidebarFilterPopover(props: SidebarFilterPopoverProps) {
     <CommandTimeFilterPopover
       style={style}
       commandTimeFilter={props.commandTimeFilter}
-      onSelectCommandTime={props.onSelectCommandTime}
+      onSelectCommandTime={(value) => props.onSelectCommandTime?.(value)}
       onClose={props.onClose}
     />
   )
