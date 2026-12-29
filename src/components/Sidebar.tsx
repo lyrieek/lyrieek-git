@@ -75,6 +75,7 @@ export interface SidebarProps {
     onSelectCommit: (entry: CommitEntry) => void
     onSwitchToCommit: (entry: CommitEntry) => void
     onCreateBranchFromCommit: (entry: CommitEntry) => void
+    onCherryPick: (entry: CommitEntry) => void
     onRefreshLog?: () => void
   }
   extraActions: {
@@ -332,15 +333,14 @@ export default function Sidebar({
             {...changesActions}
           />
         ) : null}
-        {tab === 'branches' ? (
-          <BranchPanel branches={data.branches} inProgress={data.inProgress} searchQuery={searchQuery} busy={busy} {...branchActions} />
-        ) : null}
+        {tab === 'branches' ? <BranchPanel branches={data.branches} searchQuery={searchQuery} busy={busy} {...branchActions} /> : null}
         {tab === 'log' ? (
           <LogPanel
             entries={logFilter.hasActiveFilter ? (logFilter.filteredLog ?? []) : data.log}
             selectedHash={selection.commitHash}
             currentOid={data.status?.oid ?? ''}
             isDetached={data.status !== null && data.status.branch === null}
+            inProgress={data.inProgress}
             meta={data.meta}
             searchQuery={searchQuery}
             loading={logFilter.hasActiveFilter && logFilter.filteredLogLoading}
@@ -348,6 +348,7 @@ export default function Sidebar({
             onSelect={logActions.onSelectCommit}
             onSwitchToCommit={logActions.onSwitchToCommit}
             onCreateBranchFromCommit={logActions.onCreateBranchFromCommit}
+            onCherryPick={logActions.onCherryPick}
           />
         ) : null}
         {tab === 'commands' ? (

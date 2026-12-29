@@ -1,9 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { CommitEntry, FileChange, RepoStatus } from '../types'
+import * as api from '../api'
+import type { CommitEntry, FileChange, RepoInProgress, RepoStatus } from '../types'
 import type { PendingBranchSwitch } from '../use-branch-switch'
 import './AppModals.css'
 
+export interface CherryPickConfirmOptions {
+  ref: string
+  noCommit: boolean
+  recordOrigin: boolean
+  mainline?: number
+}
+
 interface AppModalsProps {
+  project: string
+  inProgress: RepoInProgress
+  busy: boolean
   stashPromptEntry: CommitEntry | null
   status: RepoStatus | null
   hiddenCount: number
@@ -15,6 +26,9 @@ interface AppModalsProps {
   branchFromCommit: CommitEntry | null
   onCloseBranchFromCommit: () => void
   onConfirmBranchFromCommit: (name: string, from: string) => void
+  cherryPickTarget: CommitEntry | null
+  onCloseCherryPick: () => void
+  onConfirmCherryPick: (options: CherryPickConfirmOptions) => void
   deleteTarget: FileChange | null
   onCloseDeleteTarget: () => void
   onConfirmDeleteFile: () => void
@@ -130,7 +144,171 @@ function BranchFromCommitModal({
   )
 }
 
+function CherryPickModal({
+  project,
+  commit,
+  status,
+  inProgress,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  project: string
+  commit: CommitEntry
+  status: RepoStatus | null
+  inProgress: RepoInProgress
+  busy: boolean
+  onClose: () => void
+  onConfirm: (options: CherryPickConfirmOptions) => void
+}) {
+  const [noCommit, setNoCommit] = useState(false)
+  const [recordOrigin, setRecordOrigin] = useState(false)
+  const [mainline, setMainline] = useState(1)
+  const [parents, setParents] = useState<string[]>([])
+  const [totalFiles, setTotalFiles] = useState<number | null>(null)
+  const [loadingSummary, setLoadingSummary] = useState(false)
+
+  useEffect(() => {
+    setNoCommit(false)
+    setRecordOrigin(false)
+    setMainline(1)
+    setParents([])
+    setTotalFiles(null)
+    if (!project) return
+    let cancelled = false
+    setLoadingSummary(true)
+    api
+      .fetchCommitSummary(project, commit.hash)
+      .then((res) => {
+        if (cancelled) return
+        setParents(res.commit.parents)
+        setTotalFiles(res.totalFiles)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setParents([])
+          setTotalFiles(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSummary(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [project, commit.hash])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const isMergeCommit = parents.length > 1
+  const changeCount = status?.changes.length ?? 0
+  const targetLabel = status?.branch || (status?.oid ? `游离 HEAD (${status.oid.slice(0, 7)})` : '当前 HEAD')
+  const cmdParts = ['git', 'cherry-pick']
+  if (noCommit) cmdParts.push('--no-commit')
+  if (recordOrigin && !noCommit) cmdParts.push('-x')
+  if (isMergeCommit) cmdParts.push('-m', String(mainline))
+  cmdParts.push(commit.short)
+
+  function handleSubmit() {
+    if (busy || inProgress) return
+    onConfirm({
+      ref: commit.hash,
+      noCommit,
+      recordOrigin: !noCommit && recordOrigin,
+      ...(isMergeCommit ? { mainline } : {}),
+    })
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-panel confirm-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="modal-head">
+          <span className="modal-title">遴选提交 (Cherry-pick)</span>
+        </div>
+        <div className="confirm-modal-body">
+          <p>
+            将提交 <code>{commit.short}</code> 应用到当前 <code>{targetLabel}</code>：
+          </p>
+          <div className="cherry-pick-summary">
+            <div className="cherry-pick-subject">{commit.subject}</div>
+            <div className="cherry-pick-meta muted">
+              {commit.author}
+              {loadingSummary ? ' · 正在读取提交详情…' : totalFiles === null ? '' : ` · ${totalFiles} 个改动文件`}
+              {isMergeCommit ? ` · 合并提交 (${parents.length} 个父提交)` : ''}
+            </div>
+          </div>
+
+          {inProgress ? (
+            <ul className="confirm-modal-list">
+              <li>仓库正处于 {inProgress} 状态，请先完成或中止后再执行遴选</li>
+            </ul>
+          ) : null}
+
+          {changeCount > 0 ? (
+            <ul className="confirm-modal-list">
+              <li>当前工作区有 {changeCount} 个未提交改动文件，若与目标提交重叠可能会导致遴选失败</li>
+            </ul>
+          ) : null}
+
+          <div className="cherry-pick-options">
+            {isMergeCommit ? (
+              <label className="cherry-pick-mainline">
+                <span>主线父提交 (-m)</span>
+                <select value={mainline} onChange={(event) => setMainline(Number(event.target.value))}>
+                  {parents.map((parentHash, idx) => (
+                    <option key={parentHash} value={idx + 1}>
+                      {idx + 1} — {parentHash.slice(0, 7)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+
+            <label className="cherry-pick-check">
+              <input
+                type="checkbox"
+                checked={recordOrigin && !noCommit}
+                disabled={noCommit}
+                onChange={(event) => setRecordOrigin(event.target.checked)}
+              />
+              <span>
+                记录来源提交信息 (<code>-x</code>)
+              </span>
+            </label>
+
+            <label className="cherry-pick-check">
+              <input type="checkbox" checked={noCommit} onChange={(event) => setNoCommit(event.target.checked)} />
+              <span>
+                仅应用改动到工作区/暂存区，不自动提交 (<code>--no-commit</code>)
+              </span>
+            </label>
+          </div>
+
+          <pre className="switch-error-cmd">{cmdParts.join(' ')}</pre>
+        </div>
+        <div className="confirm-modal-actions">
+          <button type="button" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="primary-btn" disabled={busy || Boolean(inProgress) || loadingSummary} onClick={handleSubmit}>
+            执行 Cherry-pick
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function AppModals({
+  project,
+  inProgress,
+  busy,
   stashPromptEntry,
   status,
   hiddenCount,
@@ -142,6 +320,9 @@ export default function AppModals({
   branchFromCommit,
   onCloseBranchFromCommit,
   onConfirmBranchFromCommit,
+  cherryPickTarget,
+  onCloseCherryPick,
+  onConfirmCherryPick,
   deleteTarget,
   onCloseDeleteTarget,
   onConfirmDeleteFile,
@@ -194,6 +375,18 @@ export default function AppModals({
 
       {branchFromCommit ? (
         <BranchFromCommitModal commit={branchFromCommit} onClose={onCloseBranchFromCommit} onConfirm={onConfirmBranchFromCommit} />
+      ) : null}
+
+      {cherryPickTarget ? (
+        <CherryPickModal
+          project={project}
+          commit={cherryPickTarget}
+          status={status}
+          inProgress={inProgress}
+          busy={busy}
+          onClose={onCloseCherryPick}
+          onConfirm={onConfirmCherryPick}
+        />
       ) : null}
 
       {deleteTarget ? (

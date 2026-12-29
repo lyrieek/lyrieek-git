@@ -1,13 +1,6 @@
 import { useState } from 'react'
-import type { BranchDetail, BranchInfo, RepoInProgress } from '../../types'
-import {
-  BranchActionTray,
-  BranchCreateBox,
-  BranchInProgressBanner,
-  BranchLocalMeta,
-  BranchRemoteSection,
-  remoteToLocalName,
-} from './BranchPanelParts'
+import type { BranchDetail, BranchInfo } from '../../types'
+import { BranchActionTray, BranchCreateBox, BranchLocalMeta, BranchRemoteSection, remoteToLocalName } from './BranchPanelParts'
 import './branch-shared.css'
 import './BranchPanel.css'
 
@@ -17,7 +10,7 @@ export interface BranchPanelActions {
   onRename: (from: string, to: string) => void
   onDelete: (name: string, force?: boolean) => void
   onMerge: (name: string, options?: { noFf?: boolean; squash?: boolean; abort?: boolean }) => void
-  onRebase: (name: string, options?: { abort?: boolean; continue?: boolean }) => void
+  onRebase: (name: string, options?: { abort?: boolean; continue?: boolean; skip?: boolean }) => void
   onSetUpstream: (name: string, upstream: string) => void
   onUnsetUpstream: (name: string) => void
   onDeleteRemote: (remote: string, name: string) => void
@@ -30,7 +23,6 @@ export interface BranchPanelActions {
 
 interface BranchPanelProps extends BranchPanelActions {
   branches: BranchInfo | null
-  inProgress: RepoInProgress
   searchQuery?: string
   busy: boolean
 }
@@ -195,7 +187,6 @@ function BranchLocalRow({
 
 export default function BranchPanel({
   branches,
-  inProgress,
   searchQuery = '',
   busy,
   onSwitch,
@@ -255,14 +246,6 @@ export default function BranchPanel({
 
   return (
     <div className="panel">
-      <BranchInProgressBanner
-        inProgress={inProgress}
-        busy={busy}
-        onMergeAbort={() => onMerge('', { abort: true })}
-        onRebaseAbort={() => onRebase('', { abort: true })}
-        onRebaseContinue={() => onRebase('', { continue: true })}
-      />
-
       <div className="section-title branch-section-head">
         <span>
           本地分支 <span className="section-count">{query ? `${filteredLocal.length}/${localBranches.length}` : localBranches.length}</span>

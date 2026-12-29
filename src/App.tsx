@@ -6,6 +6,7 @@ import BranchManagerModal from './components/branch/BranchManagerModal'
 import { formatSpaceSummary } from './components/branch/BranchManagerParts'
 import CommitDiffPane from './components/diff/CommitDiffPane'
 import DiffPane from './components/diff/DiffPane'
+import InProgressBanner from './components/InProgressBanner'
 import ProjectPickerModal from './components/ProjectPickerModal'
 import RepoStatsModal from './components/RepoStatsModal'
 import SettingsModal from './components/SettingsModal'
@@ -90,6 +91,7 @@ interface BuildSidebarPropsInput {
     onOpenCompare: (base?: string, head?: string) => void
     onOpenManager: () => void
     onCreateBranchFromCommit: (entry: CommitEntry) => void
+    onCherryPick: (entry: CommitEntry) => void
   }
   onRefreshLog: () => void
 }
@@ -170,6 +172,7 @@ function buildSidebarProps({
       onSelectCommit: (entry: CommitEntry) => view.setSelectedCommitHash(entry.hash),
       onSwitchToCommit: commitSwitch.requestSwitchToCommit,
       onCreateBranchFromCommit: branchUi.onCreateBranchFromCommit,
+      onCherryPick: branchUi.onCherryPick,
       onRefreshLog,
     },
     extraActions: {
@@ -235,6 +238,7 @@ function useBranchUiState() {
   const [busyToast, setBusyToast] = useState<string | null>(null)
   const [compareState, setCompareState] = useState<{ open: boolean; base?: string; head?: string }>({ open: false })
   const [branchFromCommit, setBranchFromCommit] = useState<CommitEntry | null>(null)
+  const [cherryPickTarget, setCherryPickTarget] = useState<CommitEntry | null>(null)
 
   useEffect(() => {
     if (!busyToast) return
@@ -251,6 +255,8 @@ function useBranchUiState() {
     setCompareState,
     branchFromCommit,
     setBranchFromCommit,
+    cherryPickTarget,
+    setCherryPickTarget,
   }
 }
 
@@ -391,6 +397,9 @@ function WorkspaceModals({
       />
 
       <AppModals
+        project={project}
+        inProgress={repo.repoExtras?.inProgress ?? null}
+        busy={repo.busy}
         stashPromptEntry={commitSwitch.stashPromptEntry}
         status={repo.status}
         hiddenCount={repo.hidden.length}
@@ -404,6 +413,12 @@ function WorkspaceModals({
         onConfirmBranchFromCommit={(name, from) => {
           branchUi.setBranchFromCommit(null)
           branchSwitch.requestCreateBranch(name, from)
+        }}
+        cherryPickTarget={branchUi.cherryPickTarget}
+        onCloseCherryPick={() => branchUi.setCherryPickTarget(null)}
+        onConfirmCherryPick={(options) => {
+          branchUi.setCherryPickTarget(null)
+          actions.cherryPickCommit(options)
         }}
         deleteTarget={actions.deleteTarget}
         onCloseDeleteTarget={() => actions.setDeleteTarget(null)}
@@ -588,6 +603,7 @@ function App() {
       onOpenCompare: (base, head) => branchUi.setCompareState({ open: true, base, head }),
       onOpenManager: () => branchUi.setBranchManagerOpen(true),
       onCreateBranchFromCommit: (entry) => branchUi.setBranchFromCommit(entry),
+      onCherryPick: (entry) => branchUi.setCherryPickTarget(entry),
     },
     onRefreshLog: () => {
       refreshAll(true)
@@ -626,6 +642,19 @@ function App() {
       )}
 
       <GitVersionBanner version={repo.repoExtras?.gitVersion} />
+
+      <InProgressBanner
+        inProgress={repo.repoExtras?.inProgress ?? null}
+        unmergedCount={repo.status?.changes.filter((change) => change.kind === 'unmerged').length ?? 0}
+        busy={repo.busy}
+        onMergeAbort={() => actions.mergeBranch('', { abort: true })}
+        onRebaseContinue={() => actions.rebaseBranch('', { continue: true })}
+        onRebaseSkip={() => actions.rebaseBranch('', { skip: true })}
+        onRebaseAbort={() => actions.rebaseBranch('', { abort: true })}
+        onCherryPickContinue={() => actions.cherryPickCommit({ continue: true })}
+        onCherryPickSkip={() => actions.cherryPickCommit({ skip: true })}
+        onCherryPickAbort={() => actions.cherryPickCommit({ abort: true })}
+      />
 
       <WorkspaceToasts
         remoteNotice={actions.remoteNotice}

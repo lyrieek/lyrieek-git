@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { BranchDetail, RepoInProgress } from '../../types'
+import type { BranchDetail } from '../../types'
 
 export function remoteToLocalName(remote: string): string {
   const slash = remote.indexOf('/')
@@ -10,37 +10,6 @@ export function splitRemoteRef(ref: string): { remote: string; branch: string } 
   const slash = ref.indexOf('/')
   if (slash === -1) return null
   return { remote: ref.slice(0, slash), branch: ref.slice(slash + 1) }
-}
-
-export function BranchInProgressBanner({
-  inProgress,
-  busy,
-  onMergeAbort,
-  onRebaseAbort,
-  onRebaseContinue,
-}: {
-  inProgress: RepoInProgress
-  busy: boolean
-  onMergeAbort: () => void
-  onRebaseAbort: () => void
-  onRebaseContinue: () => void
-}) {
-  if (inProgress !== 'MERGE' && inProgress !== 'REBASE') return null
-  return (
-    <div className="branch-inprogress-banner" role="alert">
-      <span>当前正在进行 {inProgress === 'MERGE' ? '合并 (Merge)' : '变基 (Rebase)'}</span>
-      <div className="branch-inprogress-actions">
-        {inProgress === 'REBASE' ? (
-          <button type="button" className="mini" onClick={onRebaseContinue} disabled={busy}>
-            继续
-          </button>
-        ) : null}
-        <button type="button" className="mini danger-mini" onClick={inProgress === 'MERGE' ? onMergeAbort : onRebaseAbort} disabled={busy}>
-          中止
-        </button>
-      </div>
-    </div>
-  )
 }
 
 export function BranchLocalMeta({ detail }: { detail: BranchDetail }) {

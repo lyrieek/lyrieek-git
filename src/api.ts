@@ -327,6 +327,30 @@ export interface CommitPayloadOptions {
   noVerify?: boolean
 }
 
+export interface CherryPickPayload {
+  ref?: string
+  noCommit?: boolean
+  recordOrigin?: boolean
+  mainline?: number
+  abort?: boolean
+  continue?: boolean
+  skip?: boolean
+}
+
+export interface CherryPickResult {
+  action: 'apply' | 'abort' | 'continue' | 'skip'
+  ref?: string
+  stdout: string
+  stderr: string
+}
+
+export function cherryPickCommit(project: string, payload: CherryPickPayload): Promise<CherryPickResult> {
+  return request<CherryPickResult>('/commit/cherry-pick', {
+    method: 'POST',
+    body: JSON.stringify({ project, ...payload }),
+  })
+}
+
 export function commitChanges(
   project: string,
   message: string,

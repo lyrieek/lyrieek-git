@@ -205,6 +205,7 @@ function useRemoteNoticeAction({
 function createBranchActions(
   project: string,
   run: (action: () => Promise<unknown>) => Promise<void>,
+  runAlwaysRefresh: (action: () => Promise<unknown>) => Promise<void>,
   setBranchDeleteNotice: (notice: BranchDeleteNotice | null) => void,
 ) {
   return {
@@ -224,19 +225,21 @@ function createBranchActions(
         }
       }),
     mergeBranch: (name: string, options: { noFf?: boolean; squash?: boolean; abort?: boolean } = {}) =>
-      run(() => {
+      runAlwaysRefresh(() => {
         if (options.abort) return api.branchAction(project, 'merge', { abort: true })
         const payload: Record<string, string | boolean> = { name }
         if (options.noFf) payload.noFf = true
         if (options.squash) payload.squash = true
         return api.branchAction(project, 'merge', payload)
       }),
-    rebaseBranch: (name: string, options: { abort?: boolean; continue?: boolean } = {}) =>
-      run(() => {
+    rebaseBranch: (name: string, options: { abort?: boolean; continue?: boolean; skip?: boolean } = {}) =>
+      runAlwaysRefresh(() => {
         if (options.abort) return api.branchAction(project, 'rebase', { abort: true })
         if (options.continue) return api.branchAction(project, 'rebase', { continue: true })
+        if (options.skip) return api.branchAction(project, 'rebase', { skip: true })
         return api.branchAction(project, 'rebase', { name })
       }),
+    cherryPickCommit: (payload: api.CherryPickPayload) => runAlwaysRefresh(() => api.cherryPickCommit(project, payload)),
     setBranchUpstream: (name: string, upstream: string) => run(() => api.branchAction(project, 'set-upstream', { name, upstream })),
     unsetBranchUpstream: (name: string) => run(() => api.branchAction(project, 'unset-upstream', { name })),
     deleteRemoteBranch: (remote: string, name: string) => run(() => api.branchAction(project, 'delete-remote', { remote, name })),
@@ -306,6 +309,24 @@ export function useWorkspaceActions({
       } catch (err) {
         setError(messageOf(err))
       } finally {
+        setBusy(false)
+      }
+    },
+    [project, refresh, setBusy, setError],
+  )
+
+  const runAlwaysRefresh = useCallback(
+    async (action: () => Promise<unknown>) => {
+      setBusy(true)
+      setError(null)
+      let failureMessage: string | null = null
+      try {
+        await action()
+      } catch (err) {
+        failureMessage = messageOf(err)
+      } finally {
+        await refresh(project)
+        if (failureMessage) setError(failureMessage)
         setBusy(false)
       }
     },
@@ -438,7 +459,7 @@ export function useWorkspaceActions({
     reloadDiff: loadDiff,
     ...createStashAndFileActions(project, run),
     submitCommit,
-    ...createBranchActions(project, run, setBranchDeleteNotice),
+    ...createBranchActions(project, run, runAlwaysRefresh, setBranchDeleteNotice),
     fetchPrune: () => run(() => api.remoteAction(project, 'fetch', { prune: true })),
     remote: runRemoteAction,
     confirmDeleteFile,

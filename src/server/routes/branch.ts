@@ -114,6 +114,7 @@ interface BranchPostBody {
   squash?: boolean
   abort?: boolean
   continue?: boolean
+  skip?: boolean
   upstream?: string
   remote?: string
   localName?: string
@@ -205,7 +206,7 @@ interface BranchSpaceReport {
 }
 
 async function executeBranchAction(base: string, body: BranchPostBody): Promise<BranchSpaceReport | null> {
-  const { action, name, from, to, force, noFf, squash, abort, continue: shouldContinue, upstream, remote } = body
+  const { action, name, from, to, force, noFf, squash, abort, continue: shouldContinue, skip, upstream, remote } = body
   switch (action) {
     case 'switch': {
       await runGit(['switch', assertBranch(name, 'name')], { cwd: base })
@@ -254,7 +255,14 @@ async function executeBranchAction(base: string, body: BranchPostBody): Promise<
         return null
       }
       if (shouldContinue) {
-        await runGit(['rebase', '--continue'], { cwd: base })
+        await runGit(['-c', 'core.editor=true', 'rebase', '--continue'], {
+          cwd: base,
+          env: { ...process.env, GIT_EDITOR: 'true' },
+        })
+        return null
+      }
+      if (skip) {
+        await runGit(['rebase', '--skip'], { cwd: base })
         return null
       }
       await runGit(['rebase', assertRef(name, 'name')], { cwd: base })
@@ -463,6 +471,7 @@ export function registerBranchRoutes(server: FastifyInstance) {
             squash: { type: 'boolean' },
             abort: { type: 'boolean' },
             continue: { type: 'boolean' },
+            skip: { type: 'boolean' },
             upstream: { type: 'string' },
             remote: { type: 'string' },
             localName: { type: 'string' },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { MenuIcon } from './ContextMenuIcons'
 import CommitMessageText from './commit/CommitMessageText'
-import type { CommitEntry, ProjectMeta } from '../types'
+import type { CommitEntry, ProjectMeta, RepoInProgress } from '../types'
 import './LogPanel.css'
 
 function shortDate(value: string): string {
@@ -46,6 +46,7 @@ interface LogPanelProps {
   selectedHash: string
   currentOid: string
   isDetached: boolean
+  inProgress: RepoInProgress
   meta: ProjectMeta | null
   searchQuery?: string
   loading?: boolean
@@ -53,6 +54,7 @@ interface LogPanelProps {
   onSelect: (entry: CommitEntry) => void
   onSwitchToCommit: (entry: CommitEntry) => void
   onCreateBranchFromCommit: (entry: CommitEntry) => void
+  onCherryPick: (entry: CommitEntry) => void
 }
 
 export default function LogPanel({
@@ -60,6 +62,7 @@ export default function LogPanel({
   selectedHash,
   currentOid,
   isDetached,
+  inProgress,
   meta,
   searchQuery = '',
   loading = false,
@@ -67,6 +70,7 @@ export default function LogPanel({
   onSelect,
   onSwitchToCommit,
   onCreateBranchFromCommit,
+  onCherryPick,
 }: LogPanelProps) {
   const [now, setNow] = useState(() => Date.now())
   const [menuTarget, setMenuTarget] = useState<CommitMenuTarget | null>(null)
@@ -143,8 +147,15 @@ export default function LogPanel({
     setMenuTarget(null)
   }
 
-  const menuLeft = menuTarget ? Math.min(menuTarget.x, Math.max(8, globalThis.innerWidth - 210)) : 0
-  const menuTop = menuTarget ? Math.min(menuTarget.y, Math.max(8, globalThis.innerHeight - 130)) : 0
+  const menuLeft = menuTarget ? Math.min(menuTarget.x, Math.max(8, globalThis.innerWidth - 220)) : 0
+  const menuTop = menuTarget ? Math.min(menuTarget.y, Math.max(8, globalThis.innerHeight - 190)) : 0
+  const cherryPickBlockedReason = menuTarget
+    ? inProgress
+      ? `仓库当前正在进行 ${inProgress}，请先完成或中止`
+      : menuTarget.entry.hash === currentOid
+        ? '当前 HEAD 已指向此提交'
+        : ''
+    : ''
 
   return (
     <div className="panel log">
@@ -206,6 +217,21 @@ export default function LogPanel({
           >
             <MenuIcon name="switch" />
             从此提交创建分支
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              if (!menuTarget) return
+              const targetEntry = menuTarget.entry
+              setMenuTarget(null)
+              onCherryPick(targetEntry)
+            }}
+            disabled={busy || Boolean(cherryPickBlockedReason)}
+            title={cherryPickBlockedReason || '将此提交的改动遴选应用到当前分支'}
+          >
+            <MenuIcon name="cherryPick" />
+            遴选此提交 (Cherry-pick)
           </button>
           <button type="button" role="menuitem" onClick={() => handleCopyHash(menuTarget.entry.short)}>
             <MenuIcon name="copy" />

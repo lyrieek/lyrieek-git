@@ -29,7 +29,78 @@ interface CommitBody {
   noVerify?: boolean
 }
 
+interface CherryPickBody {
+  project?: string
+  ref?: string
+  noCommit?: boolean
+  recordOrigin?: boolean
+  mainline?: number
+  abort?: boolean
+  continue?: boolean
+  skip?: boolean
+}
+
 export function registerCommitRoutes(server: FastifyInstance) {
+  server.post<{ Body: CherryPickBody }>(
+    '/api/commit/cherry-pick',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            ref: { type: 'string', minLength: 1 },
+            noCommit: { type: 'boolean' },
+            recordOrigin: { type: 'boolean' },
+            mainline: { type: 'integer', minimum: 1 },
+            abort: { type: 'boolean' },
+            continue: { type: 'boolean' },
+            skip: { type: 'boolean' },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const { ref, noCommit, recordOrigin, mainline, abort, continue: shouldContinue, skip } = request.body
+      const modeCount = [abort, shouldContinue, skip].filter(Boolean).length
+      if (modeCount > 1) {
+        throw new HttpError(400, 'Cannot combine abort, continue, and skip')
+      }
+      if (abort) {
+        const result = await runGit(['cherry-pick', '--abort'], { cwd: base, timeout: COMMIT_TIMEOUT })
+        return ok({ action: 'abort', stdout: result.stdout, stderr: result.stderr })
+      }
+      if (shouldContinue) {
+        const result = await runGit(['-c', 'core.editor=true', 'cherry-pick', '--continue'], {
+          cwd: base,
+          timeout: COMMIT_TIMEOUT,
+          env: { ...process.env, GIT_EDITOR: 'true' },
+        })
+        return ok({ action: 'continue', stdout: result.stdout, stderr: result.stderr })
+      }
+      if (skip) {
+        const result = await runGit(['cherry-pick', '--skip'], { cwd: base, timeout: COMMIT_TIMEOUT })
+        return ok({ action: 'skip', stdout: result.stdout, stderr: result.stderr })
+      }
+
+      const targetRef = assertRef(ref, 'ref')
+      const args = ['cherry-pick']
+      if (noCommit) args.push('--no-commit')
+      if (recordOrigin && !noCommit) args.push('-x')
+      if (typeof mainline === 'number') {
+        if (!Number.isInteger(mainline) || mainline < 1) {
+          throw new HttpError(400, 'mainline must be a positive integer')
+        }
+        args.push('-m', String(mainline))
+      }
+      args.push(targetRef)
+      const result = await runGit(args, { cwd: base, timeout: COMMIT_TIMEOUT })
+      return ok({ action: 'apply', ref: targetRef, stdout: result.stdout, stderr: result.stderr })
+    },
+  )
+
   server.post<{ Body: CommitBody }>(
     '/api/commit',
     {

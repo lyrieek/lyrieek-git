@@ -1,4 +1,4 @@
-export type ContextMenuIconName = 'link' | 'copy' | 'external' | 'folder' | 'eyeOff' | 'trash' | 'switch'
+export type ContextMenuIconName = 'link' | 'copy' | 'external' | 'folder' | 'eyeOff' | 'trash' | 'switch' | 'cherryPick'
 
 export function MenuIcon({ name }: { name: ContextMenuIconName }) {
   return (
@@ -54,6 +54,15 @@ export function MenuIcon({ name }: { name: ContextMenuIconName }) {
           <circle cx="11.5" cy="6" r="1.5" />
           <path d="M4.5 5.5v5" />
           <path d="M11.5 7.5c0 2.5-2 3-5.5 3" />
+        </>
+      ) : null}
+      {name === 'cherryPick' ? (
+        <>
+          <circle cx="5" cy="11.5" r="2.2" />
+          <circle cx="11" cy="10.5" r="2.2" />
+          <path d="M5.6 9.4C6.5 6.4 8 4.4 9.5 2.6" />
+          <path d="M10.8 8.3C10.8 6 10.3 4.2 9.5 2.6" />
+          <path d="M9.5 2.6c1.5.2 2.8.8 3.6 1.8" />
         </>
       ) : null}
     </svg>
