@@ -68,6 +68,7 @@ export interface SidebarProps {
     onStageAll: (paths: string[]) => void
     onUndo: () => void
     onHide: (path: string) => void
+    onDiscardFiles: (changes: FileChange[]) => void
     onDeleteFile: (change: FileChange) => void
   }
   branchActions: BranchPanelActions
@@ -362,6 +363,7 @@ export default function Sidebar({
         <CommitBox
           project={project}
           status={data.status}
+          log={data.log}
           inProgress={data.inProgress}
           message={commit.message}
           busy={busy}

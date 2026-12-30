@@ -118,3 +118,64 @@
   font-family: var(--mono);
   font-size: 12px;
 }
+
+.discard-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.discard-toggle-all {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.discard-toggle-all:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.discard-file-list {
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.discard-file-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.discard-file-item:hover {
+  background: var(--surface);
+}
+
+.discard-file-item input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+}
+
+.discard-file-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+}

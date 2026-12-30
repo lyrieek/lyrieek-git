@@ -17,6 +17,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
     pageSize: 200,
     gitmojiGridCols: 5,
   },
+  commitTemplates: [],
 }
 
 interface UiSettingsContextValue {
@@ -45,6 +46,9 @@ function mergeSettings(current: UiSettings, patch: UiSettingsPatch): UiSettings 
   return {
     gitmoji: patch.gitmoji ? { ...current.gitmoji, ...patch.gitmoji } : { ...current.gitmoji },
     historyFilter: patch.historyFilter ? { ...current.historyFilter, ...patch.historyFilter } : { ...current.historyFilter },
+    commitTemplates: patch.commitTemplates
+      ? patch.commitTemplates.map((item) => ({ ...item }))
+      : current.commitTemplates.map((item) => ({ ...item })),
   }
 }
 

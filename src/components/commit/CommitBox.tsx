@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import * as api from '../../api'
 import type {
   CommitConfigKey,
+  CommitEntry,
   CommitOptions,
   GitConfigScope,
   RepoCommitDefaults,
@@ -13,6 +15,7 @@ import type {
 import { useUiSettings } from '../../use-ui-settings'
 import { DEFAULT_COMMIT_OPTIONS } from '../../use-workspace-actions'
 import Tooltip, { type TooltipItem } from '../Tooltip'
+import CommitTemplatePopover from './CommitTemplatePopover'
 import { applyGitmojiInsert, type GitmojiEntry } from './gitmoji'
 import GitmojiPickerPopover from './GitmojiPickerPopover'
 import './CommitBox.css'
@@ -20,6 +23,7 @@ import './CommitBox.css'
 interface CommitBoxProps {
   project: string
   status: RepoStatus | null
+  log: CommitEntry[]
   inProgress: RepoInProgress
   message: string
   busy: boolean
@@ -53,6 +57,21 @@ function SmileIcon() {
       <path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
       <circle cx="9" cy="10" r="1.2" fill="currentColor" />
       <circle cx="15" cy="10" r="1.2" fill="currentColor" />
+    </svg>
+  )
+}
+
+function TemplateIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path
+        d="M6 4.5h8.5L19 9v10.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V6A1.5 1.5 0 0 1 6.5 4.5Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M8.5 12h7M8.5 15.5h5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   )
 }
@@ -137,11 +156,15 @@ function buildConfigTooltip(
   }
 }
 
+const IS_MAC = typeof navigator !== 'undefined' && /mac/iu.test(navigator.platform || navigator.userAgent)
+const SUBMIT_SHORTCUT = IS_MAC ? '⌘+Enter' : 'Ctrl+Enter'
+
 const commitItem: TooltipItem = {
-  title: '提交（Commit）',
+  title: `提交（Commit · ${SUBMIT_SHORTCUT}）`,
   description: (
     <>
-      将暂存区（index）中的改动生成一次提交。提交信息通过 <code>git commit -F -</code> 从标准输入读取，<strong>不会拼进命令行</strong>。
+      将暂存区（index）中的改动生成一次提交。在输入框内按 <code>{SUBMIT_SHORTCUT}</code> 可快捷提交；提交信息通过 <code>git commit -F -</code>{' '}
+      从标准输入读取，<strong>不会拼进命令行</strong>。
     </>
   ),
   command: 'git commit -F -',
@@ -149,6 +172,7 @@ const commitItem: TooltipItem = {
 
 function CommitOptionsPopover({
   anchorRef,
+  status,
   identity,
   options,
   signOff,
@@ -158,6 +182,7 @@ function CommitOptionsPopover({
   onClose,
 }: {
   anchorRef: React.RefObject<HTMLDivElement | null>
+  status: RepoStatus | null
   identity: RepoIdentity | null
   options: CommitOptions
   signOff: boolean
@@ -169,6 +194,8 @@ function CommitOptionsPopover({
   const panelRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const active = hasActiveCommitOptions(options)
+  const hasHeadCommit = Boolean(status?.oid)
+  const amendPushedWarning = Boolean(options.amend && status?.upstream && status.ahead === 0)
 
   function updateAuthorDate(nextDate: string) {
     const shouldSyncCommitter = options.committerDate === '' || options.committerDate === options.authorDate
@@ -311,9 +338,19 @@ function CommitOptionsPopover({
           <span>允许空提交 (--allow-empty)</span>
         </label>
         <label className="check">
-          <input type="checkbox" checked={options.amend} onChange={(event) => onChange({ ...options, amend: event.target.checked })} />
-          <span>修补上次提交 (--amend)</span>
+          <input
+            type="checkbox"
+            checked={options.amend}
+            disabled={!hasHeadCommit}
+            onChange={(event) => onChange({ ...options, amend: event.target.checked })}
+          />
+          <span>修补上次提交 (--amend){hasHeadCommit ? '' : '（尚无提交）'}</span>
         </label>
+        {amendPushedWarning ? (
+          <div className="commit-amend-warning" role="alert">
+            上次提交已推送至 <code>{status?.upstream}</code>，修补将改写历史，推送需使用 <code>--force-with-lease</code>。
+          </div>
+        ) : null}
         <label className="check">
           <input type="checkbox" checked={options.noVerify} onChange={(event) => onChange({ ...options, noVerify: event.target.checked })} />
           <span>跳过 Hooks (--no-verify)</span>
@@ -326,9 +363,49 @@ function CommitOptionsPopover({
   )
 }
 
+function CommitAmendBanner({
+  status,
+  busy,
+  amendLoading,
+  pushedWarning,
+  onFillLastMessage,
+  onExitAmend,
+}: {
+  status: RepoStatus | null
+  busy: boolean
+  amendLoading: boolean
+  pushedWarning: boolean
+  onFillLastMessage: () => void
+  onExitAmend: () => void
+}) {
+  return (
+    <div className={`commit-amend-banner${pushedWarning ? ' is-warning' : ''}`}>
+      <div className="commit-amend-banner-head">
+        <span className="commit-amend-badge">修补模式 --amend</span>
+        <div className="commit-amend-banner-actions">
+          {status?.oid ? (
+            <button type="button" className="commit-amend-link" disabled={busy || amendLoading} onClick={onFillLastMessage}>
+              {amendLoading ? '读取中…' : '填入上次信息'}
+            </button>
+          ) : null}
+          <button type="button" className="commit-amend-link" disabled={busy} onClick={onExitAmend}>
+            退出
+          </button>
+        </div>
+      </div>
+      {pushedWarning ? (
+        <div className="commit-amend-banner-warn" role="alert">
+          上次提交已推送至 <code>{status?.upstream}</code>，修补会改写历史，推送需用 <code>--force-with-lease</code>。
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export default function CommitBox({
   project,
   status,
+  log,
   inProgress,
   message,
   busy,
@@ -349,11 +426,68 @@ export default function CommitBox({
   const { settings } = useUiSettings()
   const [moreOpen, setMoreOpen] = useState(false)
   const [gitmojiOpen, setGitmojiOpen] = useState(false)
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [amendLoading, setAmendLoading] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingCaretRef = useRef<number | null>(null)
   const gitmojiBtnRef = useRef<HTMLButtonElement>(null)
+  const templateBtnRef = useRef<HTMLButtonElement>(null)
   const groupRef = useRef<HTMLDivElement>(null)
+  const amendFetchSeqRef = useRef(0)
   const hasExtraOptions = hasActiveCommitOptions(commitOptions) || signOff !== (commitDefaults?.signOff.enabled ?? false)
+  const amendPushedWarning = Boolean(commitOptions.amend && status?.upstream && status.ahead === 0)
+
+  const fillLastCommitMessage = useCallback(
+    async (forceReplace: boolean) => {
+      if (!project || !status?.oid) return
+      const seq = amendFetchSeqRef.current + 1
+      amendFetchSeqRef.current = seq
+      setAmendLoading(true)
+      try {
+        const summary = await api.fetchCommitSummary(project, 'HEAD')
+        if (amendFetchSeqRef.current !== seq) return
+        const prevMessage = summary.commit.message.trimEnd()
+        if (!prevMessage) return
+        if (forceReplace || message.trim() === '') {
+          onChange(prevMessage)
+        }
+      } catch {
+        // 读取失败时保持当前输入，不阻塞用户手动编辑
+      } finally {
+        if (amendFetchSeqRef.current === seq) setAmendLoading(false)
+      }
+    },
+    [message, onChange, project, status?.oid],
+  )
+
+  function handleCommitOptionsChange(next: CommitOptions) {
+    const turningOnAmend = !commitOptions.amend && next.amend
+    onCommitOptions(next)
+    if (turningOnAmend) {
+      fillLastCommitMessage(false)
+    }
+  }
+
+  function handleSelectTemplate(text: string, append: boolean) {
+    const next = append && message.trim() ? `${message.trimEnd()}\n${text}` : text
+    onChange(next)
+    setTemplateOpen(false)
+    globalThis.requestAnimationFrame(() => {
+      const target = textareaRef.current
+      if (!target) return
+      target.focus()
+      target.setSelectionRange(next.length, next.length)
+    })
+  }
+
+  function handleTextareaKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      if (!busy && message.trim() !== '') {
+        onCommit()
+      }
+    }
+  }
 
   function handleInsertGitmoji(entry: GitmojiEntry, keepOpen: boolean) {
     const el = textareaRef.current
@@ -407,6 +541,18 @@ export default function CommitBox({
 
   return (
     <div className="commit-box">
+      {commitOptions.amend ? (
+        <CommitAmendBanner
+          status={status}
+          busy={busy}
+          amendLoading={amendLoading}
+          pushedWarning={amendPushedWarning}
+          onFillLastMessage={() => {
+            fillLastCommitMessage(true)
+          }}
+          onExitAmend={() => onCommitOptions({ ...commitOptions, amend: false })}
+        />
+      ) : null}
       <textarea
         ref={textareaRef}
         value={message}
@@ -414,13 +560,14 @@ export default function CommitBox({
           pendingCaretRef.current = null
           onChange(event.target.value)
         }}
+        onKeyDown={handleTextareaKeyDown}
         onFocus={() => {
           pendingCaretRef.current = null
         }}
         onSelect={() => {
           pendingCaretRef.current = null
         }}
-        placeholder="提交信息…"
+        placeholder={`提交信息… (${SUBMIT_SHORTCUT} 提交)`}
         rows={3}
       />
       <div className="commit-actions">
@@ -437,16 +584,35 @@ export default function CommitBox({
           aria-expanded={gitmojiOpen}
           aria-label="插入 Gitmoji"
           title="插入 Gitmoji"
-          onClick={() => setGitmojiOpen((prev) => !prev)}
+          onClick={() => {
+            setTemplateOpen(false)
+            setGitmojiOpen((prev) => !prev)
+          }}
           disabled={busy}
         >
           <SmileIcon />
           <span>Gitmoji</span>
         </button>
+        <button
+          ref={templateBtnRef}
+          type="button"
+          className={`commit-gitmoji-btn${templateOpen ? ' is-open' : ''}`}
+          aria-expanded={templateOpen}
+          aria-label="提交信息模板与历史"
+          title="常用模板与历史提交信息"
+          onClick={() => {
+            setGitmojiOpen(false)
+            setTemplateOpen((prev) => !prev)
+          }}
+          disabled={busy}
+        >
+          <TemplateIcon />
+          <span>模板</span>
+        </button>
         <div className="commit-submit-group" ref={groupRef}>
           <Tooltip item={commitItem}>
             <button type="button" className="primary commit-submit-btn" onClick={onCommit} disabled={busy || message.trim() === ''}>
-              提交
+              {commitOptions.amend ? '修补提交' : '提交'}
             </button>
           </Tooltip>
           <button
@@ -478,15 +644,26 @@ export default function CommitBox({
         />
       ) : null}
 
+      {templateOpen ? (
+        <CommitTemplatePopover
+          anchorRef={templateBtnRef}
+          log={log}
+          currentMessage={message}
+          onSelect={handleSelectTemplate}
+          onClose={() => setTemplateOpen(false)}
+        />
+      ) : null}
+
       {moreOpen ? (
         <CommitOptionsPopover
           anchorRef={groupRef}
+          status={status}
           identity={identity}
           options={commitOptions}
           signOff={signOff}
           signOffItem={signOffItem}
           onSignOff={onSignOff}
-          onChange={onCommitOptions}
+          onChange={handleCommitOptionsChange}
           onClose={() => setMoreOpen(false)}
         />
       ) : null}

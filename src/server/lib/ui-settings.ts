@@ -32,16 +32,25 @@ export interface HistoryFilterSettings {
   gitmojiGridCols: number
 }
 
+/** 自定义提交信息模板 */
+export interface CommitTemplate {
+  id: string
+  name: string
+  content: string
+}
+
 /** 存储在 ~/.lyrieek-git/settings.json 的完整界面设置 */
 export interface UiSettings {
   gitmoji: GitmojiSettings
   historyFilter: HistoryFilterSettings
+  commitTemplates: CommitTemplate[]
 }
 
 /** 支持局部更新的设置补丁结构 */
 export interface UiSettingsPatch {
   gitmoji?: Partial<GitmojiSettings>
   historyFilter?: Partial<HistoryFilterSettings>
+  commitTemplates?: CommitTemplate[]
 }
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
@@ -58,6 +67,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
     pageSize: 200,
     gitmojiGridCols: 5,
   },
+  commitTemplates: [],
 }
 
 /** 返回 settings.json 绝对路径（与 projects.json 同目录） */
@@ -98,17 +108,37 @@ function normalizeHistoryFilterSettings(raw: unknown, fallback: HistoryFilterSet
   }
 }
 
+/** 校验并归一化自定义提交模板列表 */
+function normalizeCommitTemplates(raw: unknown, fallback: CommitTemplate[]): CommitTemplate[] {
+  if (!Array.isArray(raw)) return fallback.map((item) => ({ ...item }))
+  const result: CommitTemplate[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (!isRecord(item)) continue
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 60) : ''
+    const content = typeof item.content === 'string' ? item.content.slice(0, 4000) : ''
+    if (!id || !name || !content.trim() || seen.has(id)) continue
+    seen.add(id)
+    result.push({ id, name, content })
+    if (result.length >= 50) break
+  }
+  return result
+}
+
 /** 基于基准配置合并并归一化未知输入 */
 export function normalizeUiSettings(raw: unknown, base: UiSettings = DEFAULT_UI_SETTINGS): UiSettings {
   if (!isRecord(raw)) {
     return {
       gitmoji: { ...base.gitmoji },
       historyFilter: { ...base.historyFilter },
+      commitTemplates: base.commitTemplates.map((item) => ({ ...item })),
     }
   }
   return {
     gitmoji: normalizeGitmojiSettings(raw.gitmoji, base.gitmoji),
     historyFilter: normalizeHistoryFilterSettings(raw.historyFilter, base.historyFilter),
+    commitTemplates: normalizeCommitTemplates(raw.commitTemplates, base.commitTemplates),
   }
 }
 

@@ -151,6 +151,7 @@ function buildSidebarProps({
       onStageAll: actions.stageAll,
       onUndo: actions.undoStage,
       onHide: actions.hidePath,
+      onDiscardFiles: actions.setDiscardTargets,
       onDeleteFile: actions.setDeleteTarget,
     },
     branchActions: {
@@ -424,6 +425,9 @@ function WorkspaceModals({
         deleteTarget={actions.deleteTarget}
         onCloseDeleteTarget={() => actions.setDeleteTarget(null)}
         onConfirmDeleteFile={actions.confirmDeleteFile}
+        discardTargets={actions.discardTargets}
+        onCloseDiscardTargets={() => actions.setDiscardTargets(null)}
+        onConfirmDiscardFiles={actions.confirmDiscardFiles}
         switchError={commitSwitch.switchError}
         onCloseSwitchError={() => commitSwitch.setSwitchError(null)}
       />

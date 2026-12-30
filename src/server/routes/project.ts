@@ -551,6 +551,20 @@ function registerUiSettingsRoutes(server: FastifyInstance) {
               },
               additionalProperties: false,
             },
+            commitTemplates: {
+              type: 'array',
+              maxItems: 50,
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', minLength: 1, maxLength: 80 },
+                  name: { type: 'string', minLength: 1, maxLength: 60 },
+                  content: { type: 'string', minLength: 1, maxLength: 4000 },
+                },
+                required: ['id', 'name', 'content'],
+                additionalProperties: false,
+              },
+            },
           },
           additionalProperties: false,
         },

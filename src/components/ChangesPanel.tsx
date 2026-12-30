@@ -12,6 +12,10 @@ function matchesExtensionFilter(change: FileChange, selectedExtensions: string[]
   return false
 }
 
+function isDiscardable(change: FileChange): boolean {
+  return !change.staged && change.kind !== 'untracked' && change.kind !== 'ignored'
+}
+
 interface ChangesPanelProps {
   status: RepoStatus | null
   selectedPath: string
@@ -24,6 +28,7 @@ interface ChangesPanelProps {
   onStageAll: (paths: string[]) => void
   onUndo: () => void
   onHide: (path: string) => void
+  onDiscardFiles: (changes: FileChange[]) => void
   onDeleteFile: (change: FileChange) => void
 }
 
@@ -97,6 +102,7 @@ export default function ChangesPanel({
   onStageAll,
   onUndo,
   onHide,
+  onDiscardFiles,
   onDeleteFile,
 }: ChangesPanelProps) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
@@ -135,6 +141,7 @@ export default function ChangesPanel({
     }) ?? []
   const staged = filtered.filter((change) => change.staged)
   const unstaged = filtered.filter((change) => !change.staged)
+  const discardableUnstaged = unstaged.filter((change) => isDiscardable(change))
 
   return (
     <div className="panel">
@@ -153,9 +160,22 @@ export default function ChangesPanel({
               onContextMenu={(event) => openMenu(event, change)}
             />
           ))}
-          <button type="button" className="ghost" onClick={() => onStageAll(unstaged.map((change) => change.path))} disabled={busy}>
-            暂存所有
-          </button>
+          <div className="changes-batch-actions">
+            <button type="button" className="ghost" onClick={() => onStageAll(unstaged.map((change) => change.path))} disabled={busy}>
+              暂存所有
+            </button>
+            {discardableUnstaged.length > 0 ? (
+              <button
+                type="button"
+                className="ghost danger-ghost"
+                onClick={() => onDiscardFiles(discardableUnstaged)}
+                disabled={busy}
+                title={`放弃 ${discardableUnstaged.length} 个已跟踪文件的未暂存改动`}
+              >
+                放弃改动 ({discardableUnstaged.length})
+              </button>
+            ) : null}
+          </div>
         </>
       ) : null}
 
@@ -189,10 +209,25 @@ export default function ChangesPanel({
           className="context-menu"
           style={{
             left: Math.min(menu.x, Math.max(8, globalThis.innerWidth - 180)),
-            top: Math.min(menu.y, Math.max(8, globalThis.innerHeight - 110)),
+            top: Math.min(menu.y, Math.max(8, globalThis.innerHeight - 150)),
           }}
           role="menu"
         >
+          {menu.change.staged ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              className="danger"
+              disabled={busy || !isDiscardable(menu.change)}
+              onClick={() => {
+                onDiscardFiles([menu.change])
+                setMenu(null)
+              }}
+            >
+              <MenuIcon name="undo" />
+              放弃改动
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

@@ -32,6 +32,9 @@ interface AppModalsProps {
   deleteTarget: FileChange | null
   onCloseDeleteTarget: () => void
   onConfirmDeleteFile: () => void
+  discardTargets: FileChange[] | null
+  onCloseDiscardTargets: () => void
+  onConfirmDiscardFiles: (paths: string[]) => void
   switchError: { target: CommitEntry; actualOid: string; command: string } | null
   onCloseSwitchError: () => void
 }
@@ -305,6 +308,100 @@ function CherryPickModal({
   )
 }
 
+function DiscardConfirmModal({
+  targets,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  targets: FileChange[]
+  busy: boolean
+  onClose: () => void
+  onConfirm: (paths: string[]) => void
+}) {
+  const [checkedPaths, setCheckedPaths] = useState<string[]>(() => targets.map((item) => item.path))
+
+  useEffect(() => {
+    setCheckedPaths(targets.map((item) => item.path))
+  }, [targets])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const isBatch = targets.length > 1
+  const selectedSet = new Set(checkedPaths)
+  const allSelected = checkedPaths.length === targets.length
+
+  function togglePath(filePath: string) {
+    setCheckedPaths((prev) => (prev.includes(filePath) ? prev.filter((item) => item !== filePath) : [...prev, filePath]))
+  }
+
+  function toggleAll() {
+    setCheckedPaths(allSelected ? [] : targets.map((item) => item.path))
+  }
+
+  const previewPaths = checkedPaths.slice(0, 4)
+  const cmdPreview =
+    checkedPaths.length > 0
+      ? `git restore --worktree -- ${previewPaths.join(' ')}${checkedPaths.length > 4 ? ` …(+${checkedPaths.length - 4})` : ''}`
+      : 'git restore --worktree -- <未选择文件>'
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-panel confirm-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
+        <div className="modal-head">
+          <span className="modal-title error-modal-title">{isBatch ? `确认放弃 ${targets.length} 个文件的改动` : '确认放弃工作区改动'}</span>
+        </div>
+        <div className="confirm-modal-body">
+          {isBatch ? (
+            <>
+              <div className="discard-list-head">
+                <span>选择要放弃未暂存改动的文件：</span>
+                <button type="button" className="discard-toggle-all" onClick={toggleAll}>
+                  {allSelected ? '取消全选' : '全选'}
+                </button>
+              </div>
+              <div className="discard-file-list">
+                {targets.map((change) => (
+                  <label key={change.path} className="discard-file-item">
+                    <input type="checkbox" checked={selectedSet.has(change.path)} onChange={() => togglePath(change.path)} />
+                    <span className={`code kind-${change.kind}`}>{change.worktree === '.' ? ' ' : change.worktree}</span>
+                    <span className="discard-file-path" title={change.path}>
+                      {change.path}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p>
+              确定要放弃工作区对 <code>{targets[0]?.path}</code> 的未暂存改动吗？
+            </p>
+          )}
+          <ul className="confirm-modal-list">
+            <li>该操作会用暂存区（或 HEAD）内容覆盖工作区文件</li>
+            <li>未暂存的本地修改将永久丢失，无法通过 Git 找回</li>
+          </ul>
+          <pre className="switch-error-cmd">{cmdPreview}</pre>
+        </div>
+        <div className="confirm-modal-actions">
+          <button type="button" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="danger-btn" disabled={busy || checkedPaths.length === 0} onClick={() => onConfirm(checkedPaths)}>
+            {isBatch ? `确认放弃 (${checkedPaths.length})` : '确认放弃'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function AppModals({
   project,
   inProgress,
@@ -326,6 +423,9 @@ export default function AppModals({
   deleteTarget,
   onCloseDeleteTarget,
   onConfirmDeleteFile,
+  discardTargets,
+  onCloseDiscardTargets,
+  onConfirmDiscardFiles,
   switchError,
   onCloseSwitchError,
 }: AppModalsProps) {
@@ -413,6 +513,10 @@ export default function AppModals({
             </div>
           </div>
         </div>
+      ) : null}
+
+      {discardTargets && discardTargets.length > 0 ? (
+        <DiscardConfirmModal targets={discardTargets} busy={busy} onClose={onCloseDiscardTargets} onConfirm={onConfirmDiscardFiles} />
       ) : null}
 
       {switchError ? (

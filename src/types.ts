@@ -445,14 +445,22 @@ export interface HistoryFilterSettings {
   gitmojiGridCols: number
 }
 
+export interface CommitTemplate {
+  id: string
+  name: string
+  content: string
+}
+
 export interface UiSettings {
   gitmoji: GitmojiSettings
   historyFilter: HistoryFilterSettings
+  commitTemplates: CommitTemplate[]
 }
 
 export interface UiSettingsPatch {
   gitmoji?: Partial<GitmojiSettings>
   historyFilter?: Partial<HistoryFilterSettings>
+  commitTemplates?: CommitTemplate[]
 }
 
 export interface UiSettingsResult {

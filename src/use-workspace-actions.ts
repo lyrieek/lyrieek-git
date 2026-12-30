@@ -289,6 +289,7 @@ export function useWorkspaceActions({
   const [promotingKey, setPromotingKey] = useState<CommitConfigKey | null>(null)
   const { gpgChecking, toggleGpg } = useGpgToggle(project, setGpg, setError)
   const [deleteTarget, setDeleteTarget] = useState<FileChange | null>(null)
+  const [discardTargets, setDiscardTargets] = useState<FileChange[] | null>(null)
   const [branchDeleteNotice, setBranchDeleteNotice] = useState<BranchDeleteNotice | null>(null)
   const { remoteNotice, clearRemoteNotice, runRemoteAction } = useRemoteNoticeAction({
     project,
@@ -373,6 +374,7 @@ export function useWorkspaceActions({
   useEffect(() => {
     setCommitOptions(DEFAULT_COMMIT_OPTIONS)
     setBranchDeleteNotice(null)
+    setDiscardTargets(null)
   }, [project])
 
   function submitCommit() {
@@ -392,6 +394,20 @@ export function useWorkspaceActions({
     run(async () => {
       await api.deleteFile(project, target.path, target.kind)
       if (selected?.path === target.path) {
+        setSelected(null)
+        setDiff('')
+        setDiffStats(null)
+        setRaw(false)
+      }
+    })
+  }
+
+  function confirmDiscardFiles(paths: string[]) {
+    if (paths.length === 0) return
+    setDiscardTargets(null)
+    run(async () => {
+      await api.discardPaths(project, paths)
+      if (selected && !selected.staged && paths.includes(selected.path)) {
         setSelected(null)
         setDiff('')
         setDiffStats(null)
@@ -455,6 +471,8 @@ export function useWorkspaceActions({
     clearBranchDeleteNotice: () => setBranchDeleteNotice(null),
     deleteTarget,
     setDeleteTarget,
+    discardTargets,
+    setDiscardTargets,
     openDiff,
     reloadDiff: loadDiff,
     ...createStashAndFileActions(project, run),
@@ -463,6 +481,7 @@ export function useWorkspaceActions({
     fetchPrune: () => run(() => api.remoteAction(project, 'fetch', { prune: true })),
     remote: runRemoteAction,
     confirmDeleteFile,
+    confirmDiscardFiles,
     rerunCommand: rerunCommandEntry,
   }
 }

@@ -57,6 +57,29 @@ export function registerStageRoutes(server: FastifyInstance) {
     },
   )
 
+  server.post<{ Body: { project?: string; paths: string[] } }>(
+    '/api/stage/discard',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            project: { type: 'string' },
+            paths: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1 },
+          },
+          required: ['paths'],
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request) => {
+      const base = resolveProject(request.body.project).projectPath
+      const paths = toRelativePaths(base, request.body.paths)
+      await runGit(['restore', '--worktree', '--', ...paths], { cwd: base })
+      return ok({ paths })
+    },
+  )
+
   server.post<{ Body: { project?: string } }>('/api/stage/undo', async (request) => {
     const base = resolveProject(request.body?.project).projectPath
     await runGit(['reset', 'HEAD'], { cwd: base })

@@ -255,6 +255,10 @@ export function unstagePaths(project: string, paths: string[]): Promise<unknown>
   return request<unknown>('/stage/unstage', { method: 'POST', body: JSON.stringify({ project, paths }) })
 }
 
+export function discardPaths(project: string, paths: string[]): Promise<{ paths: string[] }> {
+  return request<{ paths: string[] }>('/stage/discard', { method: 'POST', body: JSON.stringify({ project, paths }) })
+}
+
 export function undoStage(project: string): Promise<unknown> {
   return request<unknown>('/stage/undo', { method: 'POST', body: JSON.stringify({ project }) })
 }
